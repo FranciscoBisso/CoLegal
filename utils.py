@@ -199,7 +199,7 @@ rprint = con.print
 
 # PATHS
 CUR_DIR: Path = Path(__file__).cwd()
-PDF_DIR: Path = CUR_DIR.parent / "sample_notifications"
+PDF_DIR: Path = CUR_DIR / "sample_notifications"
 PDF_FILE: Path = PDF_DIR / "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
 
 
