@@ -237,7 +237,7 @@ class DocStatus(BaseModel):
 	document: Document = Field(description="The langchain's `Document` object containing the metadata and content.")
 
 
-def files_finder(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadata]:
+def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadata]:
 	"""Searches and retrieves files from a specified directory.
 
 	Args:
@@ -280,7 +280,7 @@ def files_finder(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetad
 	return files_metadata
 
 
-def text_cleaner(text: str) -> str:
+def clean_text(text: str) -> str:
 	"""Cleans text by normalizing various whitespace characters and line breaks.
 
 	This function performs several cleaning operations:
