@@ -28,3 +28,9 @@ indent-style = "space"
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[dependency-groups]
+dev = [
+  "marimo>=0.18.1",
+  "pyzmq>=27.1.0",
+]
