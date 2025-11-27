@@ -342,13 +342,25 @@ def is_text_corrupt(text) -> bool:
 
 def select_llm(
 	model: Literal[
-		"gcomp", "gcomp_mini", "gpt20", "gpt120", "gmn20flash", "gmn25flash", "gmn25lite", "llama31", "llama33", "llama4guard", "llama4scout", "qwen"
+		"gcomp",
+		"gcomp_mini",
+		"gpt20",
+		"gpt120",
+		"gmn20flash",
+		"gmn25flash",
+		"gmn25lite",
+		"gmn3pro",
+		"llama31",
+		"llama33",
+		"llama4guard",
+		"llama4scout",
+		"qwen",
 	],
 ) -> Union[ChatGroq, ChatGoogleGenerativeAI]:
 	"""Select the LLM to use.
 
 	Args:
-		model (Literal["gcomp", "gcomp_mini", "gpt20", "gpt120", "gmn20flash", "gmn25flash", "gmn25lite", "llama31", "llama33", "llama4guard", "llama4scout", "qwen"]): The desired LLM to use.
+		model (Literal["gcomp", "gcomp_mini", "gpt20", "gpt120", "gmn20flash", "gmn25flash", "gmn25lite", "gmn3pro", "llama31", "llama33", "llama4guard", "llama4scout", "qwen"]): The desired LLM to use.
 
 	Returns:
 		Union[ChatGroq,ChatGoogleGenerativeAI]: An instance based on the selected model.
@@ -373,6 +385,7 @@ def select_llm(
 		"gmn20flash": ("google", "gemini-2.0-flash"),
 		"gmn25flash": ("google", "gemini-2.5-flash"),
 		"gmn25lite": ("google", "gemini-2.5-flash-lite"),
+		"gmn3pro": ("google", "gemini-3-pro-preview"),
 	}
 
 	wanted: str = cast(str, model).lower().strip()
