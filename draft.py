@@ -1,7 +1,8 @@
 """
 Loads pdf using PyMuPDF4LLM + RapidOCR
 
-`pymupdf4llm.to_markdown` arguments:
+---
+`pymupdf4llm.to_markdown` parameters:
 - *
 - detect_bg_color: bool | Unknown = True
 - doc: Unknown
@@ -32,6 +33,27 @@ Loads pdf using PyMuPDF4LLM + RapidOCR
 - table_strategy: str | Unknown = 'lines_strict'
 - use_glyphs: bool | Unknown = False
 - write_images: bool | Unknown = False
+
+**PyMuPDF Layout and parameter caveats**
+
+[Caveats:]("https://pymupdf.readthedocs.io/en/latest/pymupdf-layout/index.html#pymupdf-layout-and-parameter-caveats") PyMuPDF Layout uses PyMuPDF4LLM for its interface. However, if you have imported `Layout` then the following caveats apply to the method parameters:
+
+- `dpi`
+- `embed_images`
+- `extract_words` (postponed)
+- `filename`
+- `footer`
+- `header`
+- `ignore_code`
+- `image_format`
+- `image_path`
+- `page_chunks` (postponed)
+- `page_height` (postponed)
+- `page_separators` (postponed)
+- `page_width` (postponed)
+- `pages`
+- `show_progress` (postponed)
+- `write_images`
 """
 
 from operator import add
@@ -130,7 +152,10 @@ def parse_with_pymupdf4llm(state: PDFLoaderState) -> dict[Literal["parsed_docs",
 
 		document: LCDocument = LCDocument(metadata=f.model_dump(), page_content=extracted_text)
 
-		if is_text_corrupt(extracted_text) or "Digitally signed by" not in extracted_text:
+		lowered: str = extracted_text.lower()
+		desired_words: bool = "digitally" in lowered or "signed" in lowered or "date" in lowered
+
+		if is_text_corrupt(extracted_text) or not desired_words:
 			unparsed_docs.append(DocStatus(is_parsed=False, document=document))
 		else:
 			parsed_docs.append(DocStatus(is_parsed=True, document=document))
