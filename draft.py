@@ -64,7 +64,6 @@ from uuid import uuid4
 import pymupdf.layout  # noqa: F401
 import pymupdf4llm
 from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
-from langchain_core.documents import Document as LCDocument
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
