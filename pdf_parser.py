@@ -30,7 +30,6 @@ from langgraph.types import (
 from pdf2image import convert_from_path
 from PIL.Image import Image
 from pydantic import BaseModel, Field
-from pymupdf import Document as PyMuDocument
 from rich.progress import track
 
 from utils import PDF_DIR, DocStatus, FileMetadata, clean_text, find_files, is_text_corrupt, rprint
@@ -73,45 +72,45 @@ def parse_with_pymupdf4llm(state: PDFLoaderState) -> dict[Literal["parsed_docs",
 	unparsed_docs: list[DocStatus] = []
 
 	for f in findings:
-		pymu_doc: PyMuDocument = pymupdf.open(f.path)
-		metadata: dict = {**pymu_doc.metadata, "path": f.path} if pymu_doc.metadata else f.model_dump()
-
-		extracted_txt: str = pymupdf4llm.to_markdown(
-			detect_bg_color=True,
-			doc=pymu_doc,
-			dpi=150,
-			embed_images=False,
-			extract_words=False,
-			filename="",
-			fontsize_limit=0,
-			footer=False,
-			force_text=True,
-			graphics_limit=None,
-			hdr_info=None,
-			header=False,
-			ignore_alpha=False,
-			ignore_code=False,
-			ignore_graphics=False,
-			ignore_images=False,
-			image_format="png",
-			image_path="",
-			image_size_limit=...,
-			margins=0,
-			page_chunks=False,
-			page_height=None,
-			page_separators=False,
-			page_width=612,
-			pages=None,
-			show_progress=False,
-			table_strategy="lines_strict",
-			use_glyphs=False,
-			write_images=False,
-		)
+		with pymupdf.open(f.path) as pymu_doc:
+			metadata: dict = {**pymu_doc.metadata, "path": f.path} if pymu_doc.metadata else f.model_dump()
+			extracted_txt: str = pymupdf4llm.to_markdown(
+				detect_bg_color=True,
+				doc=pymu_doc,
+				dpi=150,
+				embed_images=False,
+				extract_words=False,
+				filename="",
+				fontsize_limit=0,
+				footer=False,
+				force_text=True,
+				graphics_limit=None,
+				hdr_info=None,
+				header=False,
+				ignore_alpha=False,
+				ignore_code=False,
+				ignore_graphics=False,
+				ignore_images=False,
+				image_format="png",
+				image_path="",
+				image_size_limit=...,
+				margins=0,
+				page_chunks=False,
+				page_height=None,
+				page_separators=False,
+				page_width=612,
+				pages=None,
+				show_progress=False,
+				table_strategy="lines_strict",
+				use_glyphs=False,
+				write_images=False,
+			)
 
 		lowered_txt: str = extracted_txt.lower()
-		desired_words: bool = "digitally" in lowered_txt or "signed" in lowered_txt or "date" in lowered_txt
+		desired_words: list[str] = ["digitally", "signed", "date"]
+		has_keywords: bool = any(word in lowered_txt for word in desired_words)
 
-		if is_text_corrupt(extracted_txt) or not desired_words:
+		if is_text_corrupt(extracted_txt) or not has_keywords:
 			unparsed_docs.append(DocStatus(content=extracted_txt, metadata=metadata, is_parsed=False))
 		else:
 			parsed_docs.append(DocStatus(content=extracted_txt, metadata=metadata, is_parsed=True))

@@ -162,9 +162,10 @@ def parse_with_pymupdf4llm(state: SendState) -> dict[Literal["parsed_docs", "unp
 	)
 
 	lowered_txt: str = extracted_txt.lower()
-	desired_words: bool = "digitally" in lowered_txt or "signed" in lowered_txt or "date" in lowered_txt
+	desired_words: list[str] = ["digitally", "signed", "date"]
+	has_keywords: bool = any(word in lowered_txt for word in desired_words)
 
-	if is_text_corrupt(extracted_txt) or not desired_words:
+	if is_text_corrupt(extracted_txt) or not has_keywords:
 		return {
 			"parsed_docs": [],
 			"unparsed_docs": [DocStatus(content=extracted_txt, metadata=metadata, is_parsed=False)],
