@@ -96,7 +96,9 @@ class PDFLoaderState(BaseModel):
 		dir_path (Path | str): The path to the directory containing the PDF files.
 	"""
 
-	parsed_docs: Annotated[list[DocStatus], add] = Field(default=[], description="The list of documents that were parsed successfully.")
+	parsed_docs: Annotated[list[DocStatus], add] = Field(
+		default=[], description="The list of documents that were parsed successfully."
+	)
 	unparsed_docs: list[DocStatus] = Field(default=[], description="The list of documents that were not parsed.")
 	dir_path: Path | str = Field(description="The path to the directory containing the PDF files.")
 
@@ -118,7 +120,9 @@ def parse_with_pymupdf4llm(state: PDFLoaderState) -> dict[Literal["parsed_docs",
 
 	for f in findings:
 		pymu_doc: PyMuDocument = pymupdf.open(f.path)
-		extracted_text: str = pymupdf4llm.to_markdown(
+		metadata: dict = {**pymu_doc.metadata, "path": f.path} if pymu_doc.metadata else f.model_dump()
+
+		extracted_txt: str = pymupdf4llm.to_markdown(
 			detect_bg_color=True,
 			doc=pymu_doc,
 			dpi=150,
@@ -150,24 +154,19 @@ def parse_with_pymupdf4llm(state: PDFLoaderState) -> dict[Literal["parsed_docs",
 			write_images=False,
 		)
 
-		document: LCDocument = LCDocument(metadata=f.model_dump(), page_content=extracted_text)
+		lowered_txt: str = extracted_txt.lower()
+		desired_words: bool = "digitally" in lowered_txt or "signed" in lowered_txt or "date" in lowered_txt
 
-		lowered: str = extracted_text.lower()
-		desired_words: bool = "digitally" in lowered or "signed" in lowered or "date" in lowered
-
-		if is_text_corrupt(extracted_text) or not desired_words:
-			unparsed_docs.append(DocStatus(is_parsed=False, document=document))
+		if is_text_corrupt(extracted_txt) or not desired_words:
+			unparsed_docs.append(DocStatus(content=extracted_txt, metadata=metadata, is_parsed=False))
 		else:
-			parsed_docs.append(DocStatus(is_parsed=True, document=document))
+			parsed_docs.append(DocStatus(content=extracted_txt, metadata=metadata, is_parsed=True))
 
 	return {"parsed_docs": parsed_docs, "unparsed_docs": unparsed_docs}
 
 
 def continue_or_ocr(state: PDFLoaderState) -> Literal["parse_with_rapidocr", "__end__"]:
-	if state.unparsed_docs:
-		return "parse_with_rapidocr"
-
-	return "__end__"
+	return "parse_with_rapidocr" if state.unparsed_docs else "__end__"
 
 
 def parse_with_rapidocr(state: PDFLoaderState) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
@@ -176,18 +175,17 @@ def parse_with_rapidocr(state: PDFLoaderState) -> dict[Literal["parsed_docs", "u
 	ocr_docs: list[DocStatus] = []
 	unocr_docs: list[DocStatus] = []
 
-	for element in track(docs2ocr, description="📂 [bold yellow1]OCRing PDFs[/]", total=len(docs2ocr)):
+	for doc in track(docs2ocr, description="📂 [bold yellow1]OCRing PDFs[/]", total=len(docs2ocr)):
 		# CONVERT PDF PAGES TO IMAGES
-		pages_images: list[Image] = convert_from_path(element.document.metadata["path"], fmt="png")
+		pages2images: list[Image] = convert_from_path(doc.metadata["path"], fmt="png")
 
-		pages_text: str = extract_from_images_with_rapidocr(pages_images)  # type: ignore
-		content: str = clean_text(pages_text)
+		extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore
+		extracted_txt: str = clean_text(extraction_output)
 
-		file_doc: LCDocument = LCDocument(metadata=element.document.metadata, page_content=content)
-		if is_text_corrupt(content):
-			unocr_docs.append(DocStatus(is_parsed=False, document=file_doc))
+		if is_text_corrupt(extracted_txt):
+			unocr_docs.append(DocStatus(content=extracted_txt, metadata=doc.metadata, is_parsed=False))
 		else:
-			ocr_docs.append(DocStatus(is_parsed=True, document=file_doc))
+			ocr_docs.append(DocStatus(content=extracted_txt, metadata=doc.metadata, is_parsed=True))
 
 	return {"parsed_docs": ocr_docs, "unparsed_docs": unocr_docs}
 
@@ -201,6 +199,7 @@ def build_graph() -> CompiledStateGraph:
 	graph.add_edge(START, "parse_with_pymupdf4llm")
 	graph.add_conditional_edges("parse_with_pymupdf4llm", continue_or_ocr)
 	graph.add_edge("parse_with_rapidocr", END)
+	# Compile
 	return graph.compile(checkpointer=MemorySaver(), name="pdf_loader_graph")
 
 

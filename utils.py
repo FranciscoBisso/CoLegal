@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Literal, Union, cast
 
 # SPECIFIC IMPORTS
-from langchain_core.documents import Document
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
@@ -227,14 +226,16 @@ class DocStatus(BaseModel):
 	the resulting `Document` object containing the metadata and content.
 
 	Attributes:
+	  content (str): The file's content.
+	  metadata (dict): The file's metadata.
 	  is_parsed (bool): The state of the parsing operation. `True` if the text extraction was successful (i.e., not corrupt), `False` otherwise.
-	  document (Document): The langchain's `Document` object containing the metadata and content.
 	"""
 
+	content: str = Field(description="The file's content.")
+	metadata: dict = Field(description="The file's metadata, such as its name and path.")
 	is_parsed: bool = Field(
 		description="The state of the parsing operation. `True` if the text extraction was successful (i.e., not corrupt), `False` otherwise."
 	)
-	document: Document = Field(description="The langchain's `Document` object containing the metadata and content.")
 
 
 def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadata]:
@@ -275,7 +276,9 @@ def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadat
 
 	# CHECK IF FILES WERE FOUND
 	if not files_metadata:
-		raise ValueError(f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path}).")
+		raise ValueError(
+			f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path})."
+		)
 
 	return files_metadata
 
@@ -306,7 +309,8 @@ def clean_text(text: str) -> str:
 	text_without_multiple_line_breaks: str = re.sub(r"\n{3,}", "\n\n", text_without_multiple_spaces)
 	# TRIM LEADING AND TRAILING WHITESPACE
 	text_without_leading_and_trailing_whitespace: str = "\n\n".join([
-		double_line_break.strip() for double_line_break in text_without_multiple_line_breaks.split("\n\n")
+		double_line_break.strip()
+		for double_line_break in text_without_multiple_line_breaks.split("\n\n")
 	])
 
 	text_cleaned: str = text_without_leading_and_trailing_whitespace.strip()
@@ -360,13 +364,13 @@ def select_llm(
 	"""Select the LLM to use.
 
 	Args:
-		model (Literal["gcomp", "gcomp_mini", "gpt20", "gpt120", "gmn20flash", "gmn25flash", "gmn25lite", "gmn3pro", "llama31", "llama33", "llama4guard", "llama4scout", "qwen"]): The desired LLM to use.
+	        model (Literal["gcomp", "gcomp_mini", "gpt20", "gpt120", "gmn20flash", "gmn25flash", "gmn25lite", "gmn3pro", "llama31", "llama33", "llama4guard", "llama4scout", "qwen"]): The desired LLM to use.
 
 	Returns:
-		Union[ChatGroq,ChatGoogleGenerativeAI]: An instance based on the selected model.
+	        Union[ChatGroq,ChatGoogleGenerativeAI]: An instance based on the selected model.
 
 	Raises:
-		AssertionError: If an invalid model is provided.
+	        AssertionError: If an invalid model is provided.
 	"""
 
 	# Mapeo de modelos
