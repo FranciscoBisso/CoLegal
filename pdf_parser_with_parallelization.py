@@ -52,19 +52,49 @@ class DocStatus(BaseModel):
 	)
 
 
+def reduce_unparsed_docs(existing: list[DocStatus], new_docs: list[DocStatus]) -> list[DocStatus]:
+	"""
+	Reduces the list of unparsed documents by adding new ones or removing those that have been successfully parsed.
+
+	This function maintains a list of `DocStatus` objects representing documents that have not yet been successfully parsed.
+	It updates this list based on a list of `new_docs`.
+
+	The logic is as follows:
+	1.  It creates a dictionary `existing_map` mapping file paths to `DocStatus` objects from the `existing` list.
+	2.  It iterates through the `new_docs`:
+		*   If a document in `new_docs` is marked as parsed (`is_parsed=True`), it is removed from `existing_map` if present.
+		*   If a document in `new_docs` is not parsed (`is_parsed=False`), it is added to or updated in `existing_map`.
+	3.  Finally, it returns the values of `existing_map` as a list.
+
+	Args:
+		existing (list[DocStatus]): The current list of unparsed documents.
+		new_docs (list[DocStatus]): A list of new `DocStatus` objects to process.
+
+	Returns:
+		list[DocStatus]: The updated list of unparsed documents.
+	"""
+	existing_map = {doc.metadata["path"]: doc for doc in existing}
+	for doc in new_docs:
+		if doc.is_parsed:
+			existing_map.pop(doc.metadata["path"], None)
+		else:
+			existing_map[doc.metadata["path"]] = doc
+	return list(existing_map.values())
+
+
 class PDFLoaderState(BaseModel):
 	"""Schema for the state of the graph.
 
 	Attributes:
 		parsed_docs (Annotated[list[DocStatus], add]): The list of documents that were parsed successfully. Defaults to an empty list.
-		unparsed_docs (Annotated[list[DocStatus], add]): The list of documents that were not parsed. Defaults to an empty list.
+		unparsed_docs (Annotated[list[DocStatus], reduce_unparsed_docs]): The list of documents that were not parsed. Defaults to an empty list.
 		dir_path (Path | str): The path to the directory containing the PDF files.
 	"""
 
 	parsed_docs: Annotated[list[DocStatus], add] = Field(
 		default=[], description="The list of documents that were parsed successfully."
 	)
-	unparsed_docs: Annotated[list[DocStatus], add] = Field(
+	unparsed_docs: Annotated[list[DocStatus], reduce_unparsed_docs] = Field(
 		default=[], description="The list of documents that were not parsed."
 	)
 	dir_path: Path | str = Field(description="The path to the directory containing the PDF files.")
@@ -174,7 +204,7 @@ def parse_with_rapidocr(state: SendState) -> dict[Literal["parsed_docs", "unpars
 	else:
 		return {
 			"parsed_docs": [DocStatus(content=extracted_txt, metadata=doc.metadata, is_parsed=True)],
-			"unparsed_docs": [],
+			"unparsed_docs": [DocStatus(content=extracted_txt, metadata=doc.metadata, is_parsed=True)],
 		}
 
 
