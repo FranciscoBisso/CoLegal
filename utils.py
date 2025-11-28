@@ -1,13 +1,13 @@
-"""
-Utility functions for PDF loaders
+"""Utility functions for PDF processing and text manipulation.
+
+This module provides common utilities for file handling, text cleaning,
+and LLM initialization used across the PDF parsing workflows.
 """
 
-# GENERAL IMPORTS
 import re
 from pathlib import Path
-from typing import Literal, Union, cast
+from typing import Any, Literal, Union, cast
 
-# SPECIFIC IMPORTS
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
@@ -15,7 +15,7 @@ from rich.console import Console
 from rich.progress import track
 from rich.theme import Theme
 
-# RICH CUSTOM THEME
+# CUSTOM THEME 4 RICH
 custom_theme = Theme({
 	# Colores base y utilidades de rich
 	"none": "none",
@@ -202,15 +202,13 @@ PDF_DIR: Path = CUR_DIR / "sample_notifications"
 PDF_FILE: Path = PDF_DIR / "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
 
 
+# SCHEMAS
 class FileMetadata(BaseModel):
-	"""Schema for file metadata.
-
-	This `BaseModel` defines the structure for storing essential information about a file,
-	including its name and full path, making it a clear and consistent data representation.
+	"""Represents metadata for a file.
 
 	Attributes:
-	  name (str): The name of the file.
-	  path (Path): The complete path to the file.
+		name (str): The name of the file.
+		path (Path): The absolute path to the file.
 	"""
 
 	name: str = Field(description="The name of the file.")
@@ -218,38 +216,39 @@ class FileMetadata(BaseModel):
 
 
 class DocStatus(BaseModel):
-	"""Schema for the outcome of a document processing task.
-
-	This `BaseModel` encapsulates the result of parsing a single file.
-	It provides a standardized structure that includes a status flag (`is_parsed`)
-	to indicate if the text extraction was successful (i.e., not corrupt) and
-	the resulting `Document` object containing the metadata and content.
+	"""Represents the status and content of a processed document.
 
 	Attributes:
-	  content (str): The file's content.
-	  metadata (dict): The file's metadata.
-	  is_parsed (bool): The state of the parsing operation. `True` if the text extraction was successful (i.e., not corrupt), `False` otherwise.
+		content (str): The extracted text content of the document.
+		metadata (dict[str, Any]): A dictionary containing file metadata (e.g., path, name).
+		is_parsed (bool): A boolean indicating if the text extraction was successful
+			and valid (True) or if it failed/was corrupt (False).
 	"""
 
 	content: str = Field(description="The file's content.")
-	metadata: dict = Field(description="The file's metadata, such as its name and path.")
+	metadata: dict[str, Any] = Field(description="The file's metadata, such as its name and path.")
 	is_parsed: bool = Field(
-		description="The state of the parsing operation. `True` if the text extraction was successful (i.e., not corrupt), `False` otherwise."
+		description=(
+			"The state of the parsing operation."
+			" `True` if the text extraction was successful (i.e., not corrupt), `False` otherwise."
+		)
 	)
 
 
+# UTILITY FUNCTIONS
 def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadata]:
-	"""Searches and retrieves files from a specified directory.
+	"""Searches for files of a specific type in a directory.
 
 	Args:
-	  dir_path (Path | str): The target directory path to search for files.
-	  file_type (str): The file extension to filter by (default: `"pdf"`).
+		dir_path (Path | str): The directory path to search.
+		file_type (str): The file extension to filter by (default: "pdf").
 
 	Returns:
-	  list[FileMetadata]: A list of `FileMetadata` objects, where each object represents a file and contains its name and path.
+		A list of `FileMetadata` objects for found files.
 
 	Raises:
-	  ValueError: If the directory doesn't exist, is empty, or no files with the specified extension are found.
+		ValueError: If the directory does not exist, is empty, or no files
+			of the specified type are found.
 	"""
 
 	dir_path = Path(dir_path)
@@ -276,29 +275,25 @@ def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadat
 
 	# CHECK IF FILES WERE FOUND
 	if not files_metadata:
-		raise ValueError(
-			f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path})."
-		)
+		raise ValueError(f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path}).")
 
 	return files_metadata
 
 
 def clean_text(text: str) -> str:
-	"""Cleans text by normalizing various whitespace characters and line breaks.
+	"""Normalizes whitespace and line breaks in text.
 
-	This function performs several cleaning operations:
-	  1. Replaces non-breaking space characters (`\\xa0`) with standard spaces.
-	  2. Collapses multiple consecutive spaces into a single space.
-	  3. Reduces sequences of three or more newline characters to just two newlines, ensuring consistent paragraph separation.
-	  4. Trims leading and trailing whitespace from each segment separated by double newlines, and then from the entire cleaned text.
-
-	The goal is to standardize the text format, making it more readable and suitable for further processing.
+	Performs the following operations:
+		1. Replaces non-breaking spaces with standard spaces.
+		2. Collapses multiple spaces into single spaces.
+		3. Normalizes multiple line breaks (3+) to double line breaks.
+		4. Trims leading/trailing whitespace from paragraphs.
 
 	Args:
-	  text (str): The input text to be cleaned.
+		text: The input text to clean.
 
 	Returns:
-	  str: The cleaned text.
+		The cleaned and normalized text.
 	"""
 
 	# FROM NON-BREAKING SPACE CHARACTER TO A REGULAR SPACE
@@ -309,8 +304,7 @@ def clean_text(text: str) -> str:
 	text_without_multiple_line_breaks: str = re.sub(r"\n{3,}", "\n\n", text_without_multiple_spaces)
 	# TRIM LEADING AND TRAILING WHITESPACE
 	text_without_leading_and_trailing_whitespace: str = "\n\n".join([
-		double_line_break.strip()
-		for double_line_break in text_without_multiple_line_breaks.split("\n\n")
+		double_line_break.strip() for double_line_break in text_without_multiple_line_breaks.split("\n\n")
 	])
 
 	text_cleaned: str = text_without_leading_and_trailing_whitespace.strip()
@@ -319,15 +313,17 @@ def clean_text(text: str) -> str:
 
 
 def is_text_corrupt(text) -> bool:
-	"""Verifies if the extracted text contains corrupt characters or is encoded incorrectly.
+	"""Checks if text appears to be corrupt or malformed.
 
-	This is determined by checking if the text is empty or if the ratio of alphabetic characters and spaces to total characters is below 0.7.
+	Determines corruption based on the ratio of valid characters (alphabetic
+	and spaces) to total characters.
 
 	Args:
-	  text (str): The text to be checked for corruption.
+		text (str): The text to analyze.
 
 	Returns:
-	  bool: `True` if the text is considered corrupt, `False` otherwise.
+		True if the text is empty or has a low valid character ratio (< 0.7),
+		False otherwise.
 	"""
 
 	if not text.strip():
@@ -361,16 +357,17 @@ def select_llm(
 		"qwen",
 	],
 ) -> Union[ChatGroq, ChatGoogleGenerativeAI]:
-	"""Select the LLM to use.
+	"""Initializes and returns a specific Large Language Model instance.
 
 	Args:
-	        model (Literal["gcomp", "gcomp_mini", "gpt20", "gpt120", "gmn20flash", "gmn25flash", "gmn25lite", "gmn3pro", "llama31", "llama33", "llama4guard", "llama4scout", "qwen"]): The desired LLM to use.
+		model (Literal): The identifier of the model to use.
+			Must be one of the supported model codes (e.g., 'llama31', 'gmn20flash').
 
 	Returns:
-	        Union[ChatGroq,ChatGoogleGenerativeAI]: An instance based on the selected model.
+		An instance of `ChatGroq` or `ChatGoogleGenerativeAI` configured with the selected model.
 
 	Raises:
-	        AssertionError: If an invalid model is provided.
+		AssertionError: If the provided model identifier is not supported.
 	"""
 
 	# Mapeo de modelos

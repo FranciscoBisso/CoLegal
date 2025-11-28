@@ -1,5 +1,9 @@
-"""
-Workflow to parse PDFs using PyMuPDF4LLM + RapidOCR
+"""Sequential PDF processing module using PyMuPDF4LLM and RapidOCR.
+
+This module defines a LangGraph-based workflow for parsing PDF documents sequentially.
+It first attempts to extract text using PyMuPDF4LLM. If the extraction is
+deemed corrupt or insufficient, it falls back to OCR using RapidOCR.
+Unlike the parallel version, this processes documents one by one or in a single batch.
 """
 
 from operator import add
@@ -33,12 +37,14 @@ from utils import PDF_DIR, DocStatus, FileMetadata, clean_text, find_files, is_t
 
 
 class PDFLoaderState(BaseModel):
-	"""Schema for the state of the graph.
+	"""Represents the state of the PDF loading and parsing graph.
 
 	Attributes:
-		parsed_docs (Annotated[list[DocStatus], add]): The list of documents that were parsed successfully. Defaults to an empty list.
-		unparsed_docs (list[DocStatus]): The list of documents that were not parsed. Defaults to an empty list.
-		dir_path (Path | str): The path to the directory containing the PDF files.
+		parsed_docs (Annotated[list[DocStatus], add]): A list of documents that have been successfully parsed.
+			Accumulated using the `add` operator.
+		unparsed_docs (list[DocStatus]): A list of documents that have not yet been successfully
+			parsed.
+		dir_path (Path | str): The directory path where PDF files are located.
 	"""
 
 	parsed_docs: Annotated[list[DocStatus], add] = Field(
@@ -49,14 +55,17 @@ class PDFLoaderState(BaseModel):
 
 
 def parse_with_pymupdf4llm(state: PDFLoaderState) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
-	"""Loads, processes and assesses all PDF documents with `pymupdf4llm`.
+	"""Parses all found PDF files using PyMuPDF4LLM.
+
+	Scans the directory for PDFs, extracts text, and converts it to Markdown.
+	It checks the extracted text for corruption or missing key terms to determine success.
+	Documents are categorized into `'parsed_docs'` and `'unparsed_docs'`.
 
 	Args:
-		state (PDFLoaderState): The state of the graph.
+		state: The current state of the graph containing the directory path.
 
 	Returns:
-		dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]: A `dict` with two keys: `"parsed_docs"` and `"unparsed_docs"`.
-		Where each key's value is either a list of `DocStatus` objects or `None`.
+		A dictionary containing lists of `'parsed_docs'` and `'unparsed_docs'`.
 	"""
 
 	findings: list[FileMetadata] = find_files(state.dir_path)
@@ -111,11 +120,33 @@ def parse_with_pymupdf4llm(state: PDFLoaderState) -> dict[Literal["parsed_docs",
 
 
 def continue_or_ocr(state: PDFLoaderState) -> Literal["parse_with_rapidocr", "__end__"]:
+	"""Determines the next step in the workflow: OCR or finish.
+
+	Checks if there are any unparsed documents remaining.
+	If so, it routes to the OCR node. Otherwise, it terminates the workflow.
+
+	Args:
+		state: The current state of the PDF loader graph.
+
+	Returns:
+		The name of the next node (`"parse_with_rapidocr"`) or `"__end__"`.
+	"""
 	return "parse_with_rapidocr" if state.unparsed_docs else "__end__"
 
 
 def parse_with_rapidocr(state: PDFLoaderState) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
-	""""""
+	"""Parses remaining unparsed PDF files using RapidOCR.
+
+	Iterates through the list of unparsed documents,
+	converts pages to images, and performs OCR to extract text.
+	It validates the extracted text to determine if the parsing was successful.
+
+	Args:
+		state: The current state of the graph containing unparsed documents.
+
+	Returns:
+		A dictionary containing lists of `'parsed_docs'` and `'unparsed_docs'`.
+	"""
 	docs2ocr: list[DocStatus] | list = state.unparsed_docs if state.unparsed_docs else []
 	ocr_docs: list[DocStatus] = []
 	unocr_docs: list[DocStatus] = []
@@ -136,6 +167,14 @@ def parse_with_rapidocr(state: PDFLoaderState) -> dict[Literal["parsed_docs", "u
 
 
 def build_graph() -> CompiledStateGraph:
+	"""Constructs and compiles the state graph for PDF processing.
+
+	Defines the nodes (PyMuPDF parsing, RapidOCR) and edges (conditional routing)
+	of the LangGraph workflow.
+
+	Returns:
+		The compiled `StateGraph` ready for execution.
+	"""
 	graph: StateGraph = StateGraph(PDFLoaderState)
 	# Nodes
 	graph.add_node(parse_with_pymupdf4llm)
