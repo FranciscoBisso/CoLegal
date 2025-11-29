@@ -156,8 +156,11 @@ def parse_with_rapidocr(state: PDFLoaderState) -> dict[Literal["parsed_docs", "u
 
 		extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore
 		extracted_txt: str = clean_text(extraction_output)
+		lowered_txt: str = extracted_txt.lower()
+		desired_words: list[str] = ["digitally", "signed", "date"]
+		has_keywords: bool = any(word in lowered_txt for word in desired_words)
 
-		if is_text_corrupt(extracted_txt):
+		if is_text_corrupt(extracted_txt) or not has_keywords:
 			unocr_docs.append(DocStatus(content=extracted_txt, metadata=doc.metadata, is_parsed=False))
 		else:
 			ocr_docs.append(DocStatus(content=extracted_txt, metadata=doc.metadata, is_parsed=True))
@@ -197,6 +200,23 @@ if __name__ == "__main__":
 	snapshot: StateSnapshot = graph.get_state(config)
 
 	rprint(
-		f"[bold sea_green1]> PARSED:[/] {len(snapshot.values['parsed_docs'])}",
-		f"\n[bold red1]> UNPARSED:[/] {len(snapshot.values['unparsed_docs'])}",
+		f"\n\n[bold sea_green1]> PARSED:[/] {len(snapshot.values['parsed_docs'])}",
 	)
+	for i, d in enumerate(snapshot.values["parsed_docs"]):
+		rprint(
+			f"\n[bold light_coral]> DOC N°:[/] [bold grey93]{i}[/]",
+			f"\n[bold sky_blue2]> METADATA:[/] [grey93]{d.metadata['title']}[/]",
+			f"\n[bold yellow]> CONTENT:[/]\n[grey93]{d.content}[/]",
+			f"\n\n[bold cyan]{'===' * 15}[/]",
+		)
+
+	rprint(
+		f"\n\n\n\n[bold red1]> UNPARSED:[/] {len(snapshot.values['unparsed_docs'])}",
+	)
+	for i, d in enumerate(snapshot.values["unparsed_docs"]):
+		rprint(
+			f"\n[bold light_coral]> DOC N°:[/] [bold grey74]{i}[/]",
+			f"\n[bold sky_blue2]> METADATA:[/] [grey74]{d.metadata['title']}[/]",
+			f"\n[bold yellow]> CONTENT:[/]\n[grey74]{d.content}[/]",
+			f"\n\n[bold cyan]{'===' * 15}[/]",
+		)
