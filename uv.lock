@@ -24,6 +24,7 @@ dependencies = [
     { name = "pillow" },
     { name = "pymupdf-layout" },
     { name = "pymupdf4llm" },
+    { name = "python-dotenv" },
     { name = "rapidocr-onnxruntime" },
     { name = "rich" },
 ]
@@ -45,6 +46,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=12.0.0" },
     { name = "pymupdf-layout", specifier = ">=1.26.6" },
     { name = "pymupdf4llm", specifier = ">=0.2.4" },
+    { name = "python-dotenv", specifier = ">=1.2.1" },
     { name = "rapidocr-onnxruntime", specifier = ">=1.4.4" },
     { name = "rich", specifier = ">=14.2.0" },
 ]
