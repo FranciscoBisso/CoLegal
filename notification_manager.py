@@ -6,9 +6,10 @@ from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 from rich.markdown import Markdown as MD
+from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
 from prompts import resolutions_extraction_instructions
-from utils import DocStatus, rinput, rprint, select_llm
+from utils import DocStatus, rprint, select_llm
 
 load_dotenv()
 
@@ -125,25 +126,27 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 	]
 }
 
-plataforma_juridica = "Opcional. Es la premisa mayor del razonamiento judicial cuyo contenido es la transcripción fidedigna de la ley, la jurisprudencia, la costumbre y la doctrina citada"
-
-plataforma_factica = "Opcional. Es la premisa menor del razonamiento judicial cuyo contenido es la transcripción fidedigna de los hechos invocados"
-
-decision = "Es la conclusión del razonamiento judicial cuyo contenido es la transcripción fidedigna de la decisión del magistrado sobre la cuestión planteada"
-
 
 class ResolucionV1(BaseModel):
 	"""Esta clase representa la estructura del razonamiento judicial propio de una resolución judicial.
 
 	Attributes:
-	  plataforma_juridica (str | None): La normas, la doctrina y jurisprudencia citadas
-	  plataforma_factica (str | None): Los hechos invocados
+	  derecho (str | None): La normas, la doctrina y jurisprudencia citadas
+	  hechos (str | None): Los hechos invocados
 	  decision (str): La conclusión arribada
 	"""
 
-	plataforma_juridica: str | None = Field(default=None, description=plataforma_juridica)
-	plataforma_factica: str | None = Field(default=None, description=plataforma_factica)
-	decision: str = Field(description=decision)
+	derecho: str | None = Field(
+		default=None,
+		description="Opcional. Es la premisa mayor del razonamiento judicial cuyo contenido es la transcripción fidedigna de la ley, la jurisprudencia, la costumbre y la doctrina citada",
+	)
+	hechos: str | None = Field(
+		default=None,
+		description="Opcional. Es la premisa menor del razonamiento judicial cuyo contenido es la transcripción fidedigna de los hechos invocados",
+	)
+	decision: str = Field(
+		description="Es la conclusión del razonamiento judicial cuyo contenido es la transcripción fidedigna de la decisión del magistrado sobre la cuestión planteada"
+	)
 
 
 class Notificacion(BaseModel):
@@ -179,22 +182,21 @@ notifications: dict[int, DocStatus] = {
 	6: parsed["parsed_docs"][5],
 }
 
+llm = select_llm(model="llama33")
 
-user_input: str = rinput("[bold orange1]LLM:[/] ")
-model: select_llm.__annotations__["model"] = user_input if user_input in select_llm.__annotations__["model"] else "gpt20"
+extractor = create_extractor(llm, tools=[Notificacion], tool_choice="Notificacion")
 
-llm = select_llm(model=model)
-structured_llm = llm.with_structured_output(Notificacion)
-
-rprint(MD(notifications[3].content))
+rprint(
+	f"\n\n[bold sea_green1]{'===' * 25}[/]\n\n", MD(notifications[3].content), f"\n\n[bold sea_green1]{'===' * 25}[/]\n\n"
+)
 
 prompt_1: list[AnyMessage] = [
-	SystemMessage(resolutions_extraction_instructions),
+	SystemMessage(resolutions_extraction_instructions.format(tool_name="Notificacion")),
 	HumanMessage(f"\n\n<notificacion>\n{notifications[3].content}\n</notificacion>"),
 ]
 
 prompt_2: list[AnyMessage] = [HumanMessage(notifications[3].content)]
 
 if __name__ == "__main__":
-	res = structured_llm.invoke(prompt_1)
-	rprint(res)
+	res: ExtractionOutputs = extractor.invoke(ExtractionInputs(messages=prompt_1))
+	rprint(res["responses"])
