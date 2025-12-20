@@ -377,15 +377,16 @@ def select_llm(
 		"gcomp_mini": ("groq", "groq/compound-mini"),
 		"gpt20": ("groq", "openai/gpt-oss-20b"),
 		"gpt120": ("groq", "openai/gpt-oss-120b"),
+		"kimik2": ("groq", "moonshotai/kimi-k2-instruct-0905"),
 		"llama31": ("groq", "llama-3.1-8b-instant"),
 		"llama33": ("groq", "llama-3.3-70b-versatile"),
 		"llama4guard": ("groq", "meta-llama/llama-guard-4-12b"),
-		"llama4scout": ("groq", "meta-llama/llama-4-scout-17b-16e-instruct"),
 		"qwen": ("groq", "qwen/qwen3-32b"),
 		# Google models
 		"gmn20flash": ("google", "gemini-2.0-flash"),
 		"gmn25flash": ("google", "gemini-2.5-flash"),
 		"gmn25lite": ("google", "gemini-2.5-flash-lite"),
+		"gmn3flash": ("google", "gemini-3-flash-preview"),
 		"gmn3pro": ("google", "gemini-3-pro-preview"),
 	}
 
