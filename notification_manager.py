@@ -131,22 +131,14 @@ class ResolucionV1(BaseModel):
 	"""Esta clase representa la estructura del razonamiento judicial propio de una resolución judicial.
 
 	Attributes:
-	  derecho (str | None): La normas, la doctrina y jurisprudencia citadas
-	  hechos (str | None): Los hechos invocados
-	  decision (str): La conclusión arribada
+	  derecho (str | None): La premisa mayor del razonamiento judicial
+	  hechos (str | None): La premisa menor del razonamiento judicial
+	  decision (str): La conclusión arribada del razonamiento judicial
 	"""
 
-	derecho: str | None = Field(
-		default=None,
-		description="Opcional. Es la premisa mayor del razonamiento judicial cuyo contenido es la transcripción fidedigna de la ley, la jurisprudencia, la costumbre y la doctrina citada",
-	)
-	hechos: str | None = Field(
-		default=None,
-		description="Opcional. Es la premisa menor del razonamiento judicial cuyo contenido es la transcripción fidedigna de los hechos invocados",
-	)
-	decision: str = Field(
-		description="Es la conclusión del razonamiento judicial cuyo contenido es la transcripción fidedigna de la decisión del magistrado sobre la cuestión planteada"
-	)
+	derecho: str | None = Field(default=None, description="Es la premisa mayor del razonamiento judicial. Opcional.")
+	hechos: str | None = Field(default=None, description="Es la premisa menor del razonamiento judicial. Opcional.")
+	decision: str = Field(description="Es la conclusión arribada del razonamiento judicial. Obligatorio.")
 
 
 class Notificacion(BaseModel):
@@ -195,8 +187,7 @@ prompt_1: list[AnyMessage] = [
 	HumanMessage(f"\n\n<notificacion>\n{notifications[3].content}\n</notificacion>"),
 ]
 
-prompt_2: list[AnyMessage] = [HumanMessage(notifications[3].content)]
-
 if __name__ == "__main__":
 	res: ExtractionOutputs = extractor.invoke(ExtractionInputs(messages=prompt_1))
 	rprint(res["responses"])
+	rprint("\n\n", res["messages"][-1].response_metadata)

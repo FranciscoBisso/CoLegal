@@ -349,11 +349,12 @@ def select_llm(
 		"gmn20flash",
 		"gmn25flash",
 		"gmn25lite",
+		"gmn3flash",
 		"gmn3pro",
+		"kimik2",
 		"llama31",
 		"llama33",
 		"llama4guard",
-		"llama4scout",
 		"qwen",
 	],
 ) -> Union[ChatGroq, ChatGoogleGenerativeAI]:
