@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from rich.markdown import Markdown as MD
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
-from prompts import resolutions_extraction_instructions
+from prompts import extraction_instructions_v2
 from utils import DocStatus, rprint, select_llm
 
 load_dotenv()
@@ -127,7 +127,7 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 }
 
 
-class ResolucionV1(BaseModel):
+class ResolucionExtraida(BaseModel):
 	"""Esta clase representa la estructura del razonamiento judicial propio de una resolución judicial.
 
 	Attributes:
@@ -152,7 +152,7 @@ class Notificacion(BaseModel):
 	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
 	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
 	  num_juzgado (int): El número del juzgado.
-	  resoluciones (list[ResolucionV1]): Una lista de objetos `ResolucionV1` que representan las decisiones judiciales contenidas en la notificación.
+	  resoluciones_extraidas (list[ResolucionExtraida]): Una lista de objetos `ResolucionExtraida` que representan las decisiones judiciales contenidas en la notificación.
 	"""
 
 	caratula: str
@@ -162,7 +162,7 @@ class Notificacion(BaseModel):
 	jurisdiccion: str
 	num_expediente: str
 	num_juzgado: int
-	resoluciones: list[ResolucionV1]
+	resoluciones_extraidas: list[ResolucionExtraida]
 
 
 notifications: dict[int, DocStatus] = {
@@ -183,7 +183,7 @@ rprint(
 )
 
 prompt_1: list[AnyMessage] = [
-	SystemMessage(resolutions_extraction_instructions.format(tool_name="Notificacion")),
+	SystemMessage(extraction_instructions_v2.format(tool_name="Notificacion")),
 	HumanMessage(f"\n\n<notificacion>\n{notifications[3].content}\n</notificacion>"),
 ]
 
