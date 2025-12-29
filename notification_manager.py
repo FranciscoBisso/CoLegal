@@ -1,15 +1,24 @@
 import datetime
-from pathlib import PosixPath
+from pathlib import Path, PosixPath
 from typing import Literal
 
 from dotenv import load_dotenv
+from langchain_community.document_loaders import TextLoader
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 from rich.markdown import Markdown as MD
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
-from prompts import extraction_instructions_v2
-from utils import DocStatus, rprint, select_llm
+from prompts import (
+	# extraction_instructions_v1,
+	# extraction_instructions_v2,
+	# extraction_instructions_v3,
+	# extraction_instructions_v4,
+	# extraction_instructions_v5,
+	extraction_instructions_v6,
+)
+from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
 
@@ -127,18 +136,26 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 }
 
 
-class ResolucionExtraida(BaseModel):
-	"""Esta clase representa la estructura del razonamiento judicial propio de una resolución judicial.
+class ResExtraida(BaseModel):
+	"""Esta clase representa la estructura silogística propia de una resolución judicial.
 
 	Attributes:
-	  derecho (str | None): La premisa mayor del razonamiento judicial
-	  hechos (str | None): La premisa menor del razonamiento judicial
-	  decision (str): La conclusión arribada del razonamiento judicial
+	  derecho (str | None): La normativa y/o la costumbre y/o la doctrina y/o la jurisprudencia invocada como sustento legal de la resolución judicial. Default: None
+	  hechos (str | None): Los hechos aludidos como soporte fáctico de la resolución judicial. Default: None
+	  decision (str): La conclusión arribada, ya sea un mandato que ordena o uno que simplemente declara
 	"""
 
-	derecho: str | None = Field(default=None, description="Es la premisa mayor del razonamiento judicial. Opcional.")
-	hechos: str | None = Field(default=None, description="Es la premisa menor del razonamiento judicial. Opcional.")
-	decision: str = Field(description="Es la conclusión arribada del razonamiento judicial. Obligatorio.")
+	derecho: str | None = Field(
+		default=None,
+		description="Opcional. La normativa y/o la costumbre y/o la doctrina y/o la jurisprudencia invocada como sustento legal de la resolución judicial. Default: None",
+	)
+	hechos: str | None = Field(
+		default=None,
+		description="Opcional. Los hechos aludidos como soporte fáctico de la resolución judicial. Default: None",
+	)
+	decision: str = Field(
+		description="Obligatorio. Es la conclusión arribada, ya sea un mandato que ordena o uno que simplemente declara."
+	)
 
 
 class Notificacion(BaseModel):
@@ -152,7 +169,7 @@ class Notificacion(BaseModel):
 	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
 	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
 	  num_juzgado (int): El número del juzgado.
-	  resoluciones_extraidas (list[ResolucionExtraida]): Una lista de objetos `ResolucionExtraida` que representan las decisiones judiciales contenidas en la notificación.
+	  resoluciones_extraidas (list[ResExtraida]): Una lista de objetos `ResExtraida` que representan las decisiones judiciales contenidas en la notificación.
 	"""
 
 	caratula: str
@@ -162,7 +179,7 @@ class Notificacion(BaseModel):
 	jurisdiccion: str
 	num_expediente: str
 	num_juzgado: int
-	resoluciones_extraidas: list[ResolucionExtraida]
+	resoluciones_extraidas: list[ResExtraida]
 
 
 notifications: dict[int, DocStatus] = {
@@ -173,21 +190,26 @@ notifications: dict[int, DocStatus] = {
 	5: parsed["parsed_docs"][4],
 	6: parsed["parsed_docs"][5],
 }
+cwd: Path = Path(__file__).parent
+contexto: str = TextLoader(cwd / "marco_conceptual.md").load()[0].page_content
+llm: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gpt120")
 
-llm = select_llm(model="llama33")
-
-extractor = create_extractor(llm, tools=[Notificacion], tool_choice="Notificacion")
+extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
+	llm, tools=[Notificacion], tool_choice="Notificacion"
+)
 
 rprint(
 	f"\n\n[bold sea_green1]{'===' * 25}[/]\n\n", MD(notifications[3].content), f"\n\n[bold sea_green1]{'===' * 25}[/]\n\n"
 )
 
-prompt_1: list[AnyMessage] = [
-	SystemMessage(extraction_instructions_v2.format(tool_name="Notificacion")),
+prompt: list[AnyMessage] = [
+	SystemMessage(extraction_instructions_v6.format(tool_name="Notificacion")),
 	HumanMessage(f"\n\n<notificacion>\n{notifications[3].content}\n</notificacion>"),
 ]
 
 if __name__ == "__main__":
-	res: ExtractionOutputs = extractor.invoke(ExtractionInputs(messages=prompt_1))
+	res: ExtractionOutputs = extractor.invoke(ExtractionInputs(messages=prompt))
 	rprint(res["responses"])
-	rprint("\n\n", res["messages"][-1].response_metadata)
+	rprint("\n\n", res["messages"][-1].usage_metadata) if res["messages"][-1].usage_metadata else rprint(
+		"\n\n", res["messages"][-1].response_metadata
+	)
