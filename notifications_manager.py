@@ -1,7 +1,5 @@
-import datetime
-from operator import add
 from pathlib import PosixPath
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -11,115 +9,18 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import (
-	Send,
-	StateSnapshot,
-	# StreamWriter
-)
-from pydantic import BaseModel, Field
+from langgraph.types import Send, StateSnapshot
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
 from prompts import CLASSIFICATION_INSTRUCTIONS, EXTRACTION_INSTRUCTIONS
+from schemas import Notificacion, NotificacionState, SendNotification
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
 
 
-# STATE & SCHEMAS
-class ResolucionExtraida(BaseModel):
-	"""Esta clase representa la estructura silogística propia de una resolución judicial.
-
-	Attributes:
-	  derecho (str | None): La normativa y/o la costumbre y/o la doctrina y/o la jurisprudencia invocada como sustento legal de la resolución judicial. Default: None
-	  hechos (str | None): Los hechos aludidos como soporte fáctico de la resolución judicial. Default: None
-	  decision (str): La conclusión arribada, ya sea un mandato que ordena o uno que simplemente declara
-	"""
-
-	derecho: str | None = Field(
-		default=None,
-		description="Opcional. La normativa y/o la costumbre y/o la doctrina y/o la jurisprudencia invocada como sustento legal de la resolución judicial. Default: None",
-	)
-	hechos: str | None = Field(
-		default=None,
-		description="Opcional. Los hechos aludidos como soporte fáctico de la resolución judicial. Default: None",
-	)
-	decision: str = Field(
-		description="Obligatorio. Es la conclusión arribada, ya sea un mandato que ordena o uno que simplemente declara."
-	)
-
-
-class ResolucionClasificada(ResolucionExtraida):
-	"""Representa la especie a la que pertenece una resolución judicial según su clasificación legal.
-
-	Extiende la estructura silogística base (hechos, derecho, decisión) de `ResolucionExtraida`
-	añadiendo una etiqueta que identifica la clase legal a la que pertenece la resolución.
-
-	Attributes:
-	  clase (Literal["Providencia simple", "Sentencia interlocutoria", "Sentencia homologatoria", "Sentencia definitiva"]): Clasificación legal de la resolución: 'Providencia simple', 'Sentencia interlocutoria', 'Sentencia homologatoria', 'Sentencia definitiva'.
-	"""
-
-	clase: Literal["Providencia simple", "Sentencia interlocutoria", "Sentencia homologatoria", "Sentencia definitiva"] = (
-		Field(
-			description="Clasificación legal de la resolución: 'Providencia simple', 'Sentencia interlocutoria', 'Sentencia homologatoria', 'Sentencia definitiva'.",
-		)
-	)
-
-
-class Notificacion(BaseModel):
-	"""Esta clase representa la estructura de una notificación judicial
-
-	Attributes:
-	  caratula (str): La carátula del expediente, por ej: PÉREZ, JUAN C/ GÓMEZ, JACINTO S/DESALOJO.
-	  competencia_material (str): La competencia del juzgado en función de la materia (Civil, Comercial, Contencioso Administrativo, etc).
-	  fecha_firma (datetime.datetime): La fecha en que se firma la notificación.
-	  firmante (str): El nombre del funcionario que suscribe la notificación.
-	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
-	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
-	  num_juzgado (int): El número del juzgado.
-	  resoluciones_extraidas (list[ResolucionExtraida] | None): Una lista de objetos `ResolucionExtraida` que representan las decisiones judiciales contenidas en la notificación.
-	  resoluciones_clasificadas (list[ResolucionClasificada] | None): Una lista de objetos `ResolucionClasificada` que representan las decisiones judiciales clasificadas contenidas en la notificación.
-	"""
-
-	caratula: str
-	competencia_material: str
-	fecha_firma: datetime.datetime
-	firmante: str
-	jurisdiccion: str
-	num_expediente: str
-	num_juzgado: int
-	resoluciones_extraidas: list[ResolucionExtraida] | None = None
-	resoluciones_clasificadas: list[ResolucionClasificada] | None = None
-
-
-class NotificacionState(BaseModel):
-	"""Represents the state of the notifications manager graph.
-
-	Attributes:
-		notificaciones_crudas (list[DocStatus]): A list of raw notifications.
-			Accumulated using the `add` operator.
-		resoluciones_extraidas (list[Notificacion]): A list of extracted notifications.
-			Accumulated using the `add` operator.
-		resoluciones_clasificadas (list[Notificacion]): A list of classified notifications.
-			Accumulated using the `add` operator.
-	"""
-
-	notificaciones_crudas: list[DocStatus]
-	resoluciones_extraidas: Annotated[list[Notificacion], add] = []
-	resoluciones_clasificadas: Annotated[list[Notificacion], add] = []
-
-
-class SendState(BaseModel):
-	"""Represents the payload sent to the extractor nodes.
-
-	Attributes:
-		notification (DocStatus| Notificacion): The document status object (DocStatus) or the notification object (Notificacion) to be processed.
-	"""
-
-	notification: DocStatus | Notificacion
-
-
-llm4extraction: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25flash")
-llm4classification: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="llama33")
+llm4extraction: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gpt120")
+llm4classification: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25flash")
 
 extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
 	llm4extraction, tools=[Notificacion], tool_choice="Notificacion"
@@ -141,10 +42,13 @@ def parallelize_extraction(state: NotificacionState) -> list[Send]:
 	Returns:
 		A list of `Send` objects, each triggering a resolution's extraction task.
 	"""
-	return [Send("get_resolutions_from_notification", SendState(notification=n)) for n in state.notificaciones_crudas]
+	assert state.parsed_docs is not None
+	return [Send("get_resolutions_from_notification", SendNotification(notification=n)) for n in state.parsed_docs]
 
 
-def get_resolutions_from_notification(state: SendState) -> dict[Literal["resoluciones_extraidas"], list[Notificacion]]:
+def get_resolutions_from_notification(
+	state: SendNotification,
+) -> dict[Literal["resoluciones_extraidas"], list[Notificacion]]:
 	"""Extracts resolutions from a notification using trustcall's extractor.
 
 	Args:
@@ -178,10 +82,10 @@ def parallelize_classification(state: NotificacionState) -> list[Send]:
 	Returns:
 		A list of `Send` objects, each triggering a resolution's extraction task.
 	"""
-	return [Send("classify_resolutions", SendState(notification=n)) for n in state.resoluciones_extraidas]
+	return [Send("classify_resolutions", SendNotification(notification=n)) for n in state.extracted_resolutions]
 
 
-def classify_resolutions(state: SendState) -> dict[Literal["resoluciones_clasificadas"], list[Notificacion]]:
+def classify_resolutions(state: SendNotification) -> dict[Literal["resoluciones_clasificadas"], list[Notificacion]]:
 	"""Classifies resolutions from a notification using trustcall's extractor.
 
 	Args:
@@ -205,7 +109,7 @@ def classify_resolutions(state: SendState) -> dict[Literal["resoluciones_clasifi
 
 
 # COMPILE GRAPH
-def build_graph() -> CompiledStateGraph:
+def build_manager_graph() -> CompiledStateGraph:
 	"""Constructs and compiles the state graph for managing notifications.
 
 	Defines the nodes and edges (conditional routing) of the LangGraph workflow.
@@ -229,7 +133,7 @@ def build_graph() -> CompiledStateGraph:
 
 
 if __name__ == "__main__":
-	graph: CompiledStateGraph = build_graph()
+	graph: CompiledStateGraph = build_manager_graph()
 	uploaded_docs: list[DocStatus] = [
 		DocStatus(
 			content="Signature Not Verified Digitally signed by MARIA DI FILIPPO Date: 2024.06.11 13:06:18 ART \n\n**==> picture [37 x 57] intentionally omitted <==**\n\nPoder Judicial de la Nación \n\n# JUZGADO CIVIL 58 \n\n1950/2024 \n\nPROVINCIA ART SA c/ INTEGRITY SEGUROS ARGENTINA S.A s/DILIGENCIAS PRELIMINARES \n\nBuenos Aires, de  junio de 2024.- IGM \n\nConcédese en relación el recurso de  apelación interpuesto contra el  pronunciamiento de fs. 16. \n\nOportunamente, de estar en condiciones,  elévense los autos al Tribunal de Alzada, en la forma  de estilo. \n\n#38617791#415584608#20240611104415348 \n\n",
@@ -305,11 +209,12 @@ if __name__ == "__main__":
 		),
 	]
 
-	kickoff_state: NotificacionState = NotificacionState(notificaciones_crudas=uploaded_docs)
+	kickoff_state: NotificacionState = NotificacionState(parsed_docs=uploaded_docs)
 	config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())[:5]})
 	for event in graph.stream(kickoff_state, config=config, stream_mode="updates"):
 		rprint(f"{event}\n\n")
 
 	snapshot: StateSnapshot = graph.get_state(config)
+	# rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)
 	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sky_blue2]EXTRAIDAS:[/]\n", snapshot.values["resoluciones_extraidas"])
 	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold yellow]CLASIFICADAS:[/]\n", snapshot.values["resoluciones_clasificadas"])

@@ -168,7 +168,7 @@ def parse_with_rapidocr(state: PDFLoaderState) -> dict[Literal["parsed_docs", "u
 	return {"parsed_docs": ocr_docs, "unparsed_docs": unocr_docs}
 
 
-def build_graph() -> CompiledStateGraph:
+def build_parser_graph() -> CompiledStateGraph:
 	"""Constructs and compiles the state graph for PDF processing.
 
 	Defines the nodes (PyMuPDF parsing, RapidOCR) and edges (conditional routing)
@@ -190,7 +190,7 @@ def build_graph() -> CompiledStateGraph:
 
 
 if __name__ == "__main__":
-	graph: CompiledStateGraph = build_graph()
+	graph: CompiledStateGraph = build_parser_graph()
 	kickoff_state: PDFLoaderState = PDFLoaderState(dir_path=PDF_DIR)
 	config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())[:5]})
 

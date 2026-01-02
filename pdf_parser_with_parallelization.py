@@ -7,9 +7,7 @@ it falls back to OCR using RapidOCR.
 The processing is parallelized for efficiency.
 """
 
-from operator import add
-from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import uuid4
 
 import pymupdf.layout  # noqa: F401
@@ -20,76 +18,13 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-
-# from langgraph.runtime import Runtime
-from langgraph.types import (
-	Send,
-	StateSnapshot,
-	# Command,
-	# StreamWriter
-)
+from langgraph.types import Send, StateSnapshot
 from pdf2image import convert_from_path
 from PIL.Image import Image
-from pydantic import BaseModel, Field
 from pymupdf import Document as PyMuDocument
 
+from schemas import PDFLoaderState, SendPdf2Parse
 from utils import PDF_DIR, DocStatus, FileMetadata, clean_text, find_files, is_text_corrupt, rprint
-
-
-# REDUCERS
-def reduce_unparsed_docs(existing: list[DocStatus], new_docs: list[DocStatus]) -> list[DocStatus]:
-	"""Reduces the list of unparsed documents based on new processing results.
-
-	Updates the collection of unparsed documents by removing those that have
-	been successfully parsed in the latest step and adding/updating those
-	that failed parsing.
-
-	Args:
-		existing: The current list of unparsed documents.
-		new_docs: A list of `DocStatus` objects resulting from a processing step.
-
-	Returns:
-		A new list of `DocStatus` objects representing the updated state of
-		unparsed documents.
-	"""
-	existing_map: dict[str, DocStatus] = {doc.metadata["path"]: doc for doc in existing}
-	for doc in new_docs:
-		if doc.is_parsed:
-			existing_map.pop(doc.metadata["path"], None)
-		else:
-			existing_map[doc.metadata["path"]] = doc
-	return list(existing_map.values())
-
-
-# STATES
-class PDFLoaderState(BaseModel):
-	"""Represents the state of the PDF loading and parsing graph.
-
-	Attributes:
-		parsed_docs (list[DocStatus]): A list of documents that have been successfully parsed.
-			Accumulated using the `add` operator.
-		unparsed_docs (list[DocStatus]): A list of documents that have not yet been successfully
-			parsed. Managed by the `reduce_unparsed_docs` reducer.
-		dir_path (Path | str): The directory path where PDF files are located.
-	"""
-
-	parsed_docs: Annotated[list[DocStatus], add] = Field(
-		default=[], description="The list of documents that were parsed successfully."
-	)
-	unparsed_docs: Annotated[list[DocStatus], reduce_unparsed_docs] = Field(
-		default=[], description="The list of documents that were not parsed."
-	)
-	dir_path: Path | str = Field(description="The path to the directory containing the PDF files.")
-
-
-class SendState(BaseModel):
-	"""Represents the payload sent to parsing nodes.
-
-	Attributes:
-		pdf2parse (FileMetadata | DocStatus): The file metadata or document status object to be processed.
-	"""
-
-	pdf2parse: FileMetadata | DocStatus = Field(description="The document to parse.")
 
 
 # NODES
@@ -107,10 +42,10 @@ def parallelize_parsing(state: PDFLoaderState) -> list[Send]:
 	"""
 	findings: list[FileMetadata] = find_files(state.dir_path)
 
-	return [Send("parse_with_pymupdf4llm", SendState(pdf2parse=f)) for f in findings]
+	return [Send("parse_with_pymupdf4llm", SendPdf2Parse(pdf2parse=f)) for f in findings]
 
 
-def parse_with_pymupdf4llm(state: SendState) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
+def parse_with_pymupdf4llm(state: SendPdf2Parse) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
 	"""Parses a PDF file using PyMuPDF4LLM.
 
 	Extracts text from the PDF and converts it to Markdown. It checks the
@@ -190,12 +125,12 @@ def continue_or_ocr(state: PDFLoaderState) -> list[Send] | Literal["__end__"]:
 		A list of `Send` objects for OCR tasks if unparsed docs exist,
 		otherwise the string "__end__".
 	"""
-	parallelize_ocr: list[Send] = [Send("parse_with_rapidocr", SendState(pdf2parse=f)) for f in state.unparsed_docs]
+	parallelize_ocr: list[Send] = [Send("parse_with_rapidocr", SendPdf2Parse(pdf2parse=f)) for f in state.unparsed_docs]
 
 	return parallelize_ocr if state.unparsed_docs else "__end__"
 
 
-def parse_with_rapidocr(state: SendState) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
+def parse_with_rapidocr(state: SendPdf2Parse) -> dict[Literal["parsed_docs", "unparsed_docs"], list[DocStatus]]:
 	"""Parses a PDF file using RapidOCR.
 
 	Converts PDF pages to images and performs OCR to extract text.
@@ -234,7 +169,7 @@ def parse_with_rapidocr(state: SendState) -> dict[Literal["parsed_docs", "unpars
 
 
 # COMPILE GRAPH
-def build_graph() -> CompiledStateGraph:
+def build_parser_graph() -> CompiledStateGraph:
 	"""Constructs and compiles the state graph for PDF processing.
 
 	Defines the nodes (PyMuPDF parsing, RapidOCR) and edges (conditional routing)
@@ -256,7 +191,7 @@ def build_graph() -> CompiledStateGraph:
 
 
 if __name__ == "__main__":
-	graph: CompiledStateGraph = build_graph()
+	graph: CompiledStateGraph = build_parser_graph()
 	kickoff_state: PDFLoaderState = PDFLoaderState(dir_path=PDF_DIR)
 	config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())[:5]})
 

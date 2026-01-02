@@ -1,16 +1,15 @@
 import datetime
-from pathlib import Path, PosixPath
+from pathlib import PosixPath
 from typing import Literal
 
 from dotenv import load_dotenv
-from langchain_community.document_loaders import TextLoader
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field
 from rich.markdown import Markdown as MD
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
-from prompts import extraction_instructions
+from prompts import EXTRACTION_INSTRUCTIONS
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
@@ -183,8 +182,6 @@ notifications: dict[int, DocStatus] = {
 	5: parsed["parsed_docs"][4],
 	6: parsed["parsed_docs"][5],
 }
-cwd: Path = Path(__file__).parent
-contexto: str = TextLoader(cwd / "marco_conceptual.md").load()[0].page_content
 llm: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25lite")
 
 extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
@@ -196,7 +193,7 @@ rprint(
 )
 
 prompt: list[AnyMessage] = [
-	SystemMessage(extraction_instructions.format(tool_name="Notificacion")),
+	SystemMessage(EXTRACTION_INSTRUCTIONS.format(tool_name="Notificacion")),
 	HumanMessage(f"\n\n<notificacion>\n{notifications[3].content}\n</notificacion>"),
 ]
 
