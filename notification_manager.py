@@ -19,14 +19,14 @@ from langgraph.types import (
 from pydantic import BaseModel, Field
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
-from prompts import extraction_instructions
+from prompts import CLASSIFICATION_INSTRUCTIONS, EXTRACTION_INSTRUCTIONS
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
 
 
 # STATE & SCHEMAS
-class ResExtraida(BaseModel):
+class ResolucionExtraida(BaseModel):
 	"""Esta clase representa la estructura silogística propia de una resolución judicial.
 
 	Attributes:
@@ -48,6 +48,23 @@ class ResExtraida(BaseModel):
 	)
 
 
+class ResolucionClasificada(ResolucionExtraida):
+	"""Representa la especie a la que pertenece una resolución judicial según su clasificación legal.
+
+	Extiende la estructura silogística base (hechos, derecho, decisión) de `ResolucionExtraida`
+	añadiendo una etiqueta que identifica la clase legal a la que pertenece la resolución.
+
+	Attributes:
+	  clase (Literal["Providencia simple", "Sentencia interlocutoria", "Sentencia homologatoria", "Sentencia definitiva"]): Clasificación legal de la resolución: 'Providencia simple', 'Sentencia interlocutoria', 'Sentencia homologatoria', 'Sentencia definitiva'.
+	"""
+
+	clase: Literal["Providencia simple", "Sentencia interlocutoria", "Sentencia homologatoria", "Sentencia definitiva"] = (
+		Field(
+			description="Clasificación legal de la resolución: 'Providencia simple', 'Sentencia interlocutoria', 'Sentencia homologatoria', 'Sentencia definitiva'.",
+		)
+	)
+
+
 class Notificacion(BaseModel):
 	"""Esta clase representa la estructura de una notificación judicial
 
@@ -59,7 +76,8 @@ class Notificacion(BaseModel):
 	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
 	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
 	  num_juzgado (int): El número del juzgado.
-	  resoluciones_extraidas (list[ResExtraida] | None): Una lista de objetos `ResExtraida` que representan las decisiones judiciales contenidas en la notificación.
+	  resoluciones_extraidas (list[ResolucionExtraida] | None): Una lista de objetos `ResolucionExtraida` que representan las decisiones judiciales contenidas en la notificación.
+	  resoluciones_clasificadas (list[ResolucionClasificada] | None): Una lista de objetos `ResolucionClasificada` que representan las decisiones judiciales clasificadas contenidas en la notificación.
 	"""
 
 	caratula: str
@@ -69,7 +87,8 @@ class Notificacion(BaseModel):
 	jurisdiccion: str
 	num_expediente: str
 	num_juzgado: int
-	resoluciones_extraidas: list[ResExtraida] | None = None
+	resoluciones_extraidas: list[ResolucionExtraida] | None = None
+	resoluciones_clasificadas: list[ResolucionClasificada] | None = None
 
 
 class NotificacionState(BaseModel):
@@ -78,28 +97,35 @@ class NotificacionState(BaseModel):
 	Attributes:
 		notificaciones_crudas (list[DocStatus]): A list of raw notifications.
 			Accumulated using the `add` operator.
-		notificaciones_extraidas (list[Notificacion]): A list of extracted notifications.
+		resoluciones_extraidas (list[Notificacion]): A list of extracted notifications.
+			Accumulated using the `add` operator.
+		resoluciones_clasificadas (list[Notificacion]): A list of classified notifications.
 			Accumulated using the `add` operator.
 	"""
 
 	notificaciones_crudas: list[DocStatus]
-	notificaciones_extraidas: Annotated[list[Notificacion], add] = []
+	resoluciones_extraidas: Annotated[list[Notificacion], add] = []
+	resoluciones_clasificadas: Annotated[list[Notificacion], add] = []
 
 
 class SendState(BaseModel):
 	"""Represents the payload sent to the extractor nodes.
 
 	Attributes:
-		notification (DocStatus): The document status object (DocStatus) to be processed.
+		notification (DocStatus| Notificacion): The document status object (DocStatus) or the notification object (Notificacion) to be processed.
 	"""
 
-	notification: DocStatus
+	notification: DocStatus | Notificacion
 
 
-llm: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn3flash")
+llm4extraction: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25flash")
+llm4classification: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="llama33")
 
-resolutions_extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
-	llm, tools=[Notificacion], tool_choice="Notificacion"
+extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
+	llm4extraction, tools=[Notificacion], tool_choice="Notificacion"
+)
+classifier: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
+	llm4classification, tools=[Notificacion], tool_choice="Notificacion"
 )
 
 
@@ -118,7 +144,7 @@ def parallelize_extraction(state: NotificacionState) -> list[Send]:
 	return [Send("get_resolutions_from_notification", SendState(notification=n)) for n in state.notificaciones_crudas]
 
 
-def get_resolutions_from_notification(state: SendState) -> dict[Literal["notificaciones_extraidas"], list[Notificacion]]:
+def get_resolutions_from_notification(state: SendState) -> dict[Literal["resoluciones_extraidas"], list[Notificacion]]:
 	"""Extracts resolutions from a notification using trustcall's extractor.
 
 	Args:
@@ -128,16 +154,54 @@ def get_resolutions_from_notification(state: SendState) -> dict[Literal["notific
 		A dictionary containing a `Notificacion` object.
 	"""
 
+	assert isinstance(state.notification, DocStatus)
 	extraction_prompt: list[AnyMessage] = [
-		SystemMessage(extraction_instructions.format(tool_name="Notificacion")),
+		SystemMessage(EXTRACTION_INSTRUCTIONS.format(tool_name="Notificacion")),
 		HumanMessage(f"\n\n<notificacion>\n{state.notification.content}\n</notificacion>"),
 	]
-	extractor_output: ExtractionOutputs = resolutions_extractor.invoke(ExtractionInputs(messages=extraction_prompt))
+	extractor_output: ExtractionOutputs = extractor.invoke(ExtractionInputs(messages=extraction_prompt))
 
 	assert isinstance(extractor_output["responses"][-1], Notificacion)
-	res: list[Notificacion] = extractor_output["responses"]
+	res: list[Notificacion] = extractor_output["responses"]  # type: ignore
 
-	return {"notificaciones_extraidas": res}
+	return {"resoluciones_extraidas": res}
+
+
+def parallelize_classification(state: NotificacionState) -> list[Send]:
+	"""Generates parallel resolution's classification tasks for all notifications.
+
+	Creates a `Send` object for each notification to be processed by the `classify_resolutions` node.
+
+	Args:
+		state: The current state of the notifications manager graph.
+
+	Returns:
+		A list of `Send` objects, each triggering a resolution's extraction task.
+	"""
+	return [Send("classify_resolutions", SendState(notification=n)) for n in state.resoluciones_extraidas]
+
+
+def classify_resolutions(state: SendState) -> dict[Literal["resoluciones_clasificadas"], list[Notificacion]]:
+	"""Classifies resolutions from a notification using trustcall's extractor.
+
+	Args:
+		state: The input state containing the notification to process.
+
+	Returns:
+		A dictionary containing a `Notificacion` object.
+	"""
+
+	assert isinstance(state.notification, Notificacion)
+	classification_prompt: list[AnyMessage] = [
+		SystemMessage(CLASSIFICATION_INSTRUCTIONS.format(tool_name="Notificacion")),
+		HumanMessage(f"\n\n<notificacion>\n{state.notification}\n</notificacion>"),
+	]
+	extractor_output: ExtractionOutputs = classifier.invoke(ExtractionInputs(messages=classification_prompt))
+
+	assert isinstance(extractor_output["responses"][-1], Notificacion)
+	res: list[Notificacion] = extractor_output["responses"]  # type: ignore
+
+	return {"resoluciones_clasificadas": res}
 
 
 # COMPILE GRAPH
@@ -152,10 +216,14 @@ def build_graph() -> CompiledStateGraph:
 	graph: StateGraph = StateGraph(NotificacionState)
 	# Nodes
 	graph.add_node(get_resolutions_from_notification)
+	graph.add_node(classify_resolutions)
 
 	# Edges
 	graph.add_conditional_edges(source=START, path=parallelize_extraction, path_map=["get_resolutions_from_notification"])
-	graph.add_edge("get_resolutions_from_notification", END)
+	graph.add_conditional_edges(
+		source="get_resolutions_from_notification", path=parallelize_classification, path_map=["classify_resolutions"]
+	)
+	graph.add_edge("classify_resolutions", END)
 	# Compile
 	return graph.compile(checkpointer=MemorySaver(), name="notifications_manager_graph")
 
@@ -243,4 +311,5 @@ if __name__ == "__main__":
 		rprint(f"{event}\n\n")
 
 	snapshot: StateSnapshot = graph.get_state(config)
-	rprint(f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n", snapshot.values["notificaciones_extraidas"])
+	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sky_blue2]EXTRAIDAS:[/]\n", snapshot.values["resoluciones_extraidas"])
+	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold yellow]CLASIFICADAS:[/]\n", snapshot.values["resoluciones_clasificadas"])
