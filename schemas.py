@@ -1,3 +1,10 @@
+"""Data models and state definitions for the notification management system.
+
+This module contains the Pydantic models used for state management in LangGraph,
+data transfer between nodes (payloads), and the representation of judicial
+notifications and resolutions. It also includes state reducer functions.
+"""
+
 import datetime
 import operator
 from pathlib import Path

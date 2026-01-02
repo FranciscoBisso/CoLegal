@@ -1,3 +1,10 @@
+"""LangGraph workflow for extracting and classifying judicial resolutions.
+
+This module defines the orchestration logic for identifying individual resolutions
+within legal notifications and classifying them into their respective legal categories
+according to the Código Procesal Civil de la Nación [Argentina] (e.g., Providencia simple, Sentencia interlocutoria).
+"""
+
 from pathlib import PosixPath
 from typing import Literal
 from uuid import uuid4

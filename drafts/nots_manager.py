@@ -1,15 +1,24 @@
-import datetime
-from pathlib import PosixPath
+"""Draft implementation of the notifications manager.
+
+This script contains experimental logic for resolution extraction using trustcall
+and includes hardcoded sample document statuses for testing.
+"""
+
+import pathlib
+import sys
 from typing import Literal
 
 from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
-from pydantic import BaseModel, Field
 from rich.markdown import Markdown as MD
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
+# Add parent directory to sys.path to enable absolute imports
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
+
 from prompts import EXTRACTION_INSTRUCTIONS
+from schemas import Notificacion
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
@@ -30,7 +39,7 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 				"modDate": "D:20240611130618-03'00'",
 				"trapped": "",
 				"encryption": None,
-				"path": PosixPath("/content/sample_data/RES 11-06-2024 -  SE CONCEDE RECURSO EN RELACION.pdf"),
+				"path": pathlib.PosixPath("/content/sample_data/RES 11-06-2024 -  SE CONCEDE RECURSO EN RELACION.pdf"),
 			},
 			is_parsed=True,
 		),
@@ -48,7 +57,7 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 				"modDate": "D:20240202204143-03'00'",
 				"trapped": "",
 				"encryption": None,
-				"path": PosixPath("/content/sample_data/RES 02-02-2024 - ACOMPAÑAR BONO DERECHO FIJO.pdf"),
+				"path": pathlib.PosixPath("/content/sample_data/RES 02-02-2024 - ACOMPAÑAR BONO DERECHO FIJO.pdf"),
 			},
 			is_parsed=True,
 		),
@@ -66,7 +75,7 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 				"modDate": "D:20240404195928-03'00'",
 				"trapped": "",
 				"encryption": None,
-				"path": PosixPath("/content/sample_data/RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"),
+				"path": pathlib.PosixPath("/content/sample_data/RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"),
 			},
 			is_parsed=True,
 		),
@@ -84,7 +93,7 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 				"modDate": "D:20240531125813-03'00'",
 				"trapped": "",
 				"encryption": None,
-				"path": PosixPath("/content/sample_data/RES 31-05-2024 - POR RECIBIDO. RECHAZA EXECION TASA JUDICIAL.pdf"),
+				"path": pathlib.PosixPath("/content/sample_data/RES 31-05-2024 - POR RECIBIDO. RECHAZA EXECION TASA JUDICIAL.pdf"),
 			},
 			is_parsed=True,
 		),
@@ -102,7 +111,7 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 				"modDate": "D:20240510164547-03'00'",
 				"trapped": "",
 				"encryption": None,
-				"path": PosixPath("/content/sample_data/RES 10-05-2024 - TÉNGASE PRESENTE.pdf"),
+				"path": pathlib.PosixPath("/content/sample_data/RES 10-05-2024 - TÉNGASE PRESENTE.pdf"),
 			},
 			is_parsed=True,
 		),
@@ -120,59 +129,12 @@ parsed: dict[Literal["parsed_docs"], list[DocStatus]] = {
 				"modDate": "D:20250210191652Z00'00'",
 				"trapped": "",
 				"encryption": None,
-				"path": PosixPath("/content/sample_data/BRKN - DILIGENCIA PRELIMINAR.pdf"),
+				"path": pathlib.PosixPath("/content/sample_data/BRKN - DILIGENCIA PRELIMINAR.pdf"),
 			},
 			is_parsed=False,
 		),
 	]
 }
-
-
-class ResExtraida(BaseModel):
-	"""Esta clase representa la estructura silogística propia de una resolución judicial.
-
-	Attributes:
-	  derecho (str | None): La normativa y/o la costumbre y/o la doctrina y/o la jurisprudencia invocada como sustento legal de la resolución judicial. Default: None
-	  hechos (str | None): Los hechos aludidos como soporte fáctico de la resolución judicial. Default: None
-	  decision (str): La conclusión arribada, ya sea un mandato que ordena o uno que simplemente declara
-	"""
-
-	derecho: str | None = Field(
-		default=None,
-		description="Opcional. La normativa y/o la costumbre y/o la doctrina y/o la jurisprudencia invocada como sustento legal de la resolución judicial. Default: None",
-	)
-	hechos: str | None = Field(
-		default=None,
-		description="Opcional. Los hechos aludidos como soporte fáctico de la resolución judicial. Default: None",
-	)
-	decision: str = Field(
-		description="Obligatorio. Es la conclusión arribada, ya sea un mandato que ordena o uno que simplemente declara."
-	)
-
-
-class Notificacion(BaseModel):
-	"""Esta clase representa la estructura de una notificación judicial
-
-	Attributes:
-	  caratula (str): La carátula del expediente, por ej: PÉREZ, JUAN C/ GÓMEZ, JACINTO S/DESALOJO.
-	  competencia_material (str): La competencia del juzgado en función de la materia (Civil, Comercial, Contencioso Administrativo, etc).
-	  fecha_firma (datetime.datetime): La fecha en que se firma la notificación.
-	  firmante (str): El nombre del funcionario que suscribe la notificación.
-	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
-	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
-	  num_juzgado (int): El número del juzgado.
-	  resoluciones_extraidas (list[ResExtraida]): Una lista de objetos `ResExtraida` que representan las decisiones judiciales contenidas en la notificación.
-	"""
-
-	caratula: str
-	competencia_material: str
-	fecha_firma: datetime.datetime
-	firmante: str
-	jurisdiccion: str
-	num_expediente: str
-	num_juzgado: int
-	resoluciones_extraidas: list[ResExtraida]
-
 
 notifications: dict[int, DocStatus] = {
 	1: parsed["parsed_docs"][0],
