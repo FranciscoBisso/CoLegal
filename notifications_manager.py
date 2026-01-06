@@ -1,8 +1,7 @@
 """LangGraph workflow for extracting and classifying judicial resolutions.
 
-This module defines the orchestration logic for identifying individual resolutions
-within legal notifications and classifying them into their respective legal categories
-according to the Código Procesal Civil de la Nación [Argentina] (e.g., Providencia simple, Sentencia interlocutoria).
+This module defines the orchestration logic for identifying individual resolutions within legal notifications
+and classifying them into their respective legal categories according to the Código Procesal Civil de la Nación [Argentina] (e.g., Providencia simple, Sentencia interlocutoria).
 """
 
 from pathlib import PosixPath
@@ -19,7 +18,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send, StateSnapshot
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
-from prompts import CLASSIFICATION_INSTRUCTIONS, EXTRACTION_INSTRUCTIONS
+from prompts import EXTRACTION_INSTRUCTIONS, CLASSIFICATION_INSTRUCTIONS_v2
 from schemas import Notificacion, NotificacionState, SendNotification
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
@@ -55,7 +54,7 @@ def parallelize_extraction(state: NotificacionState) -> list[Send]:
 
 def get_resolutions_from_notification(
 	state: SendNotification,
-) -> dict[Literal["resoluciones_extraidas"], list[Notificacion]]:
+) -> dict[Literal["extracted_resolutions"], list[Notificacion]]:
 	"""Extracts resolutions from a notification using trustcall's extractor.
 
 	Args:
@@ -75,7 +74,7 @@ def get_resolutions_from_notification(
 	assert isinstance(extractor_output["responses"][-1], Notificacion)
 	res: list[Notificacion] = extractor_output["responses"]  # type: ignore
 
-	return {"resoluciones_extraidas": res}
+	return {"extracted_resolutions": res}
 
 
 def parallelize_classification(state: NotificacionState) -> list[Send]:
@@ -92,7 +91,7 @@ def parallelize_classification(state: NotificacionState) -> list[Send]:
 	return [Send("classify_resolutions", SendNotification(notification=n)) for n in state.extracted_resolutions]
 
 
-def classify_resolutions(state: SendNotification) -> dict[Literal["resoluciones_clasificadas"], list[Notificacion]]:
+def classify_resolutions(state: SendNotification) -> dict[Literal["classified_resolutions"], list[Notificacion]]:
 	"""Classifies resolutions from a notification using trustcall's extractor.
 
 	Args:
@@ -104,15 +103,15 @@ def classify_resolutions(state: SendNotification) -> dict[Literal["resoluciones_
 
 	assert isinstance(state.notification, Notificacion)
 	classification_prompt: list[AnyMessage] = [
-		SystemMessage(CLASSIFICATION_INSTRUCTIONS.format(tool_name="Notificacion")),
-		HumanMessage(f"\n\n<notificacion>\n{state.notification}\n</notificacion>"),
+		SystemMessage(CLASSIFICATION_INSTRUCTIONS_v2.format(tool_name="Notificacion")),
+		HumanMessage(f"\n\n<notificacion>\n```py\n{state.notification}\n```\n</notificacion>"),
 	]
 	extractor_output: ExtractionOutputs = classifier.invoke(ExtractionInputs(messages=classification_prompt))
 
 	assert isinstance(extractor_output["responses"][-1], Notificacion)
 	res: list[Notificacion] = extractor_output["responses"]  # type: ignore
 
-	return {"resoluciones_clasificadas": res}
+	return {"classified_resolutions": res}
 
 
 # COMPILE GRAPH
@@ -222,6 +221,6 @@ if __name__ == "__main__":
 		rprint(f"{event}\n\n")
 
 	snapshot: StateSnapshot = graph.get_state(config)
-	# rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)
-	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sky_blue2]EXTRAIDAS:[/]\n", snapshot.values["resoluciones_extraidas"])
-	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold yellow]CLASIFICADAS:[/]\n", snapshot.values["resoluciones_clasificadas"])
+	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sky_blue2]EXTRAIDAS:[/]\n", snapshot.values["extracted_resolutions"])
+	rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold yellow]CLASIFICADAS:[/]\n", snapshot.values["classified_resolutions"])
+	rprint(f"\n\n\n\n[bold orange1]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)
