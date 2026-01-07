@@ -17,8 +17,8 @@ from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 # Add parent directory to sys.path to enable absolute imports
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
-from prompts import EXTRACTION_INSTRUCTIONS
-from schemas import Notificacion
+from prompts import EXTRACTION_INSTRUCTIONS_V1
+from schemas import NotificacionExtraida
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
@@ -147,7 +147,7 @@ notifications: dict[int, DocStatus] = {
 llm: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25lite")
 
 extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
-	llm, tools=[Notificacion], tool_choice="Notificacion"
+	llm, tools=[NotificacionExtraida], tool_choice="NotificacionExtraida"
 )
 
 rprint(
@@ -155,7 +155,7 @@ rprint(
 )
 
 prompt: list[AnyMessage] = [
-	SystemMessage(EXTRACTION_INSTRUCTIONS.format(tool_name="Notificacion")),
+	SystemMessage(EXTRACTION_INSTRUCTIONS_V1.format(tool_name="NotificacionExtraida")),
 	HumanMessage(f"\n\n<notificacion>\n{notifications[3].content}\n</notificacion>"),
 ]
 

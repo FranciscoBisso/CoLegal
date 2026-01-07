@@ -18,21 +18,21 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send, StateSnapshot
 from trustcall import ExtractionInputs, ExtractionOutputs, create_extractor
 
-from prompts import EXTRACTION_INSTRUCTIONS, CLASSIFICATION_INSTRUCTIONS_v2
-from schemas import Notificacion, NotificacionState, SendNotification
+from prompts import CLASSIFICATION_INSTRUCTIONS_V2, EXTRACTION_INSTRUCTIONS_V2
+from schemas import NotificacionClasificada, NotificacionExtraida, NotificacionState, SendNotification
 from utils import ChatGoogleGenerativeAI, ChatGroq, DocStatus, rprint, select_llm
 
 load_dotenv()
 
 
-llm4extraction: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gpt120")
-llm4classification: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25flash")
+llm4extraction: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="llama33")
+llm4classification: ChatGoogleGenerativeAI | ChatGroq = select_llm(model="gmn25lite")
 
 extractor: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
-	llm4extraction, tools=[Notificacion], tool_choice="Notificacion"
+	llm4extraction, tools=[NotificacionExtraida], tool_choice="NotificacionExtraida"
 )
 classifier: Runnable[ExtractionInputs, ExtractionOutputs] = create_extractor(
-	llm4classification, tools=[Notificacion], tool_choice="Notificacion"
+	llm4classification, tools=[NotificacionClasificada], tool_choice="NotificacionClasificada"
 )
 
 
@@ -54,25 +54,27 @@ def parallelize_extraction(state: NotificacionState) -> list[Send]:
 
 def get_resolutions_from_notification(
 	state: SendNotification,
-) -> dict[Literal["extracted_resolutions"], list[Notificacion]]:
+) -> dict[Literal["extracted_resolutions"], list[NotificacionExtraida]]:
 	"""Extracts resolutions from a notification using trustcall's extractor.
 
 	Args:
 		state: The input state containing the notification to process.
 
 	Returns:
-		A dictionary containing a `Notificacion` object.
+		A dictionary containing a `NotificacionExtraida` object.
 	"""
 
 	assert isinstance(state.notification, DocStatus)
 	extraction_prompt: list[AnyMessage] = [
-		SystemMessage(EXTRACTION_INSTRUCTIONS.format(tool_name="Notificacion")),
+		SystemMessage(EXTRACTION_INSTRUCTIONS_V2.format(tool_name="NotificacionExtraida")),
 		HumanMessage(f"\n\n<notificacion>\n{state.notification.content}\n</notificacion>"),
 	]
 	extractor_output: ExtractionOutputs = extractor.invoke(ExtractionInputs(messages=extraction_prompt))
 
-	assert isinstance(extractor_output["responses"][-1], Notificacion)
-	res: list[Notificacion] = extractor_output["responses"]  # type: ignore
+	for res in extractor_output["responses"]:  # type: ignore
+		assert isinstance(res, NotificacionExtraida)
+
+	res: list[NotificacionExtraida] = extractor_output["responses"]  # type: ignore
 
 	return {"extracted_resolutions": res}
 
@@ -91,25 +93,27 @@ def parallelize_classification(state: NotificacionState) -> list[Send]:
 	return [Send("classify_resolutions", SendNotification(notification=n)) for n in state.extracted_resolutions]
 
 
-def classify_resolutions(state: SendNotification) -> dict[Literal["classified_resolutions"], list[Notificacion]]:
+def classify_resolutions(state: SendNotification) -> dict[Literal["classified_resolutions"], list[NotificacionClasificada]]:
 	"""Classifies resolutions from a notification using trustcall's extractor.
 
 	Args:
 		state: The input state containing the notification to process.
 
 	Returns:
-		A dictionary containing a `Notificacion` object.
+		A dictionary containing a `NotificacionClasificada` object.
 	"""
 
-	assert isinstance(state.notification, Notificacion)
+	assert isinstance(state.notification, NotificacionExtraida)
 	classification_prompt: list[AnyMessage] = [
-		SystemMessage(CLASSIFICATION_INSTRUCTIONS_v2.format(tool_name="Notificacion")),
+		SystemMessage(CLASSIFICATION_INSTRUCTIONS_V2.format(tool_name="NotificacionClasificada")),
 		HumanMessage(f"\n\n<notificacion>\n```py\n{state.notification}\n```\n</notificacion>"),
 	]
 	extractor_output: ExtractionOutputs = classifier.invoke(ExtractionInputs(messages=classification_prompt))
 
-	assert isinstance(extractor_output["responses"][-1], Notificacion)
-	res: list[Notificacion] = extractor_output["responses"]  # type: ignore
+	for res in extractor_output["responses"]:  # type: ignore
+		assert isinstance(res, NotificacionClasificada)
+
+	res: list[NotificacionClasificada] = extractor_output["responses"]  # type: ignore
 
 	return {"classified_resolutions": res}
 

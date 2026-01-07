@@ -108,8 +108,8 @@ class ResolucionClasificada(ResolucionExtraida):
 	)
 
 
-class Notificacion(BaseModel):
-	"""Esta clase representa la estructura de una notificación judicial
+class NotificacionBase(BaseModel):
+	"""Clase base con los campos comunes de una notificación judicial.
 
 	Attributes:
 	  caratula (str): La carátula del expediente, por ej: PÉREZ, JUAN C/ GÓMEZ, JACINTO S/DESALOJO.
@@ -119,8 +119,6 @@ class Notificacion(BaseModel):
 	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
 	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
 	  num_juzgado (int): El número del juzgado.
-	  resoluciones_extraidas (list[ResolucionExtraida] | None): Una lista de objetos `ResolucionExtraida` que representan las decisiones judiciales contenidas en la notificación.
-	  resoluciones_clasificadas (list[ResolucionClasificada] | None): Una lista de objetos `ResolucionClasificada` que representan las decisiones judiciales clasificadas contenidas en la notificación.
 	"""
 
 	caratula: str
@@ -130,21 +128,51 @@ class Notificacion(BaseModel):
 	jurisdiccion: str
 	num_expediente: str
 	num_juzgado: int
-	resoluciones_extraidas: list[ResolucionExtraida] | None = None
-	resoluciones_clasificadas: list[ResolucionClasificada] | None = None
+
+
+class NotificacionExtraida(NotificacionBase):
+	"""Notificación judicial con resoluciones extraídas.
+
+	Esta clase se utiliza en la fase de extracción, donde se identifican
+	las resoluciones judiciales contenidas en la notificación.
+
+	Attributes:
+	  resoluciones_extraidas (list[ResolucionExtraida]): Lista de objetos `ResolucionExtraida`
+	    que representan las decisiones judiciales contenidas en la notificación.
+	"""
+
+	resoluciones_extraidas: list[ResolucionExtraida] = Field(
+		description="Lista de resoluciones judiciales extraídas de la notificación."
+	)
+
+
+class NotificacionClasificada(NotificacionBase):
+	"""Notificación judicial con resoluciones clasificadas.
+
+	Esta clase se utiliza en la fase de clasificación, donde las resoluciones
+	ya extraídas se categorizan según su tipo legal.
+
+	Attributes:
+	  resoluciones_clasificadas (list[ResolucionClasificada]): Lista de objetos `ResolucionClasificada`
+	    que representan las decisiones judiciales clasificadas contenidas en la notificación.
+	"""
+
+	resoluciones_clasificadas: list[ResolucionClasificada] = Field(
+		description="Lista de resoluciones judiciales clasificadas de la notificación."
+	)
 
 
 class NotificacionState(BaseModel):
 	"""Represents the state of the notifications manager graph.
 
 	Attributes:
-		classified_resolutions (Annotated[list[Notificacion], operator.add]): A list of classified notifications.
-		extracted_resolutions (Annotated[list[Notificacion], operator.add]): A list of extracted notifications.
+		classified_resolutions (Annotated[list[NotificacionClasificada], operator.add]): A list of classified notifications.
+		extracted_resolutions (Annotated[list[NotificacionExtraida], operator.add]): A list of extracted notifications.
 		parsed_docs (Annotated[list[DocStatus], operator.add]): A list of documents that have been successfully parsed.
 	"""
 
-	classified_resolutions: Annotated[list[Notificacion], operator.add] = []
-	extracted_resolutions: Annotated[list[Notificacion], operator.add] = []
+	classified_resolutions: Annotated[list[NotificacionClasificada], operator.add] = []
+	extracted_resolutions: Annotated[list[NotificacionExtraida], operator.add] = []
 	parsed_docs: Annotated[list[DocStatus], operator.add] = []
 
 
@@ -152,10 +180,10 @@ class SendNotification(BaseModel):
 	"""Represents the payload sent to the extractor nodes.
 
 	Attributes:
-		notification (DocStatus| Notificacion): The document status object (DocStatus) or the notification object (Notificacion) to be processed.
+		notification (DocStatus | NotificacionExtraida): The document status object (DocStatus) or the notification object (NotificacionExtraida) to be processed.
 	"""
 
-	notification: DocStatus | Notificacion
+	notification: DocStatus | NotificacionExtraida
 
 
 class GraphState(PDFLoaderState, NotificacionState):
@@ -167,10 +195,10 @@ class GraphState(PDFLoaderState, NotificacionState):
 	traceability of documents, from initial loading to final legal classification.
 
 	Attributes:
-		classified_resolutions (list[Notificacion]): List of notifications whose
+		classified_resolutions (list[NotificacionClasificada]): List of notifications whose
 			resolutions have been classified according to their legal category.
 		dir_path (Path | str): The directory path containing the PDF files to be processed.
-		extracted_resolutions (list[Notificacion]): List of notifications with their
+		extracted_resolutions (list[NotificacionExtraida]): List of notifications with their
 			respective judicial resolutions extracted.
 		parsed_docs (list[DocStatus]): Accumulator for documents that have been successfully
 			transformed into text/markdown.
