@@ -115,19 +115,23 @@ class NotificacionBase(BaseModel):
 	  caratula (str): La carátula del expediente, por ej: PÉREZ, JUAN C/ GÓMEZ, JACINTO S/DESALOJO.
 	  competencia_material (str): La competencia del juzgado en función de la materia (Civil, Comercial, Contencioso Administrativo, etc).
 	  fecha_firma (datetime.datetime): La fecha en que se firma la notificación.
-	  firmante (str): El nombre del funcionario que suscribe la notificación.
+	  firmante (str): El nombre del funcionario judicial que suscribe la notificación.
 	  jurisdiccion (str): La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc).
 	  num_expediente (str): El número de expediente judicial, por ejemplo: 1234/2023.
 	  num_juzgado (int): El número del juzgado.
 	"""
 
-	caratula: str
-	competencia_material: str
-	fecha_firma: datetime.datetime
-	firmante: str
-	jurisdiccion: str
-	num_expediente: str
-	num_juzgado: int
+	caratula: str = Field(description="La carátula del expediente, por ej: PÉREZ, JUAN C/ GÓMEZ, JACINTO S/DESALOJO.")
+	competencia_material: str = Field(
+		description="La competencia del juzgado en función de la materia (Civil, Comercial, Contencioso Administrativo, etc)."
+	)
+	fecha_firma: datetime.datetime = Field(description="La fecha en que se firma la notificación.")
+	firmante: str = Field(description="El nombre del funcionario judicial que suscribe la notificación.")
+	jurisdiccion: str = Field(
+		description="La competencia del juzgado en función del territorio (Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, Poder Judicial de la Ciudad Autónoma de Buenos Aires, etc)."
+	)
+	num_expediente: str = Field(description="El número de expediente judicial, por ejemplo: 1234/2023.")
+	num_juzgado: int = Field(description="El número del juzgado.")
 
 
 class NotificacionExtraida(NotificacionBase):
