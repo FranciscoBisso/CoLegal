@@ -5,31 +5,46 @@ description = "Un administrador de notificaciones judiciales"
 readme = "README.md"
 requires-python = ">=3.13"
 
+
 dependencies = [
   "langchain-community>=0.4.1",
-  "langchain-core>=1.1.0",
-  "langchain-google-genai>=3.2.0",
-  "langchain-groq>=1.1.0",
-  "langgraph>=1.0.3",
+  "langchain-core>=1.2.16",
+  "langchain-google-genai>=4.2.1",
+  "langchain-groq>=1.1.2",
+  "langgraph>=1.0.9",
   "pdf2image>=1.17.0",
-  "pillow>=12.0.0",
-  "pymupdf-layout>=1.26.6",
-  "pymupdf4llm>=0.2.4",
+  "pillow>=12.1.1",
+  "pydantic>=2.12.5",
+  "pymupdf-layout>=1.27.1",
+  "pymupdf4llm>=0.3.4",
   "python-dotenv>=1.2.1",
   "rapidocr-onnxruntime>=1.4.4",
-  "rich>=14.2.0",
   "trustcall>=0.0.39",
 ]
 
+
 [tool.ruff]
 indent-width = 2
-line-length = 125
+line-length = 100
+
 
 [tool.ruff.format]
 indent-style = "space"
 
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+
 [dependency-groups]
-dev = ["marimo>=0.18.1", "pyzmq>=27.1.0"]
+dev = ["pyrefly>=0.54.0", "rich>=14.3.3", "ruff>=0.15.4"]
+
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+
+[tool.uv.build-backend]
+module-root = ""
+module-name = ["prompts", "schemas", "subgraphs"]

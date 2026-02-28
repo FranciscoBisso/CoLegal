@@ -1,0 +1,170 @@
+"""Sequential PDF processing module using PyMuPDF4LLM and RapidOCR.
+
+This module defines a LangGraph-based workflow for parsing PDF documents sequentially.
+It first attempts to extract text using PyMuPDF4LLM. If the extraction is
+deemed corrupt or insufficient, it falls back to OCR using RapidOCR.
+Unlike the parallel version, this processes documents one by one or in a single batch.
+"""
+
+from pathlib import Path
+from typing import Literal
+
+import pymupdf.layout  # noqa: F401
+import pymupdf4llm
+from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
+from langchain_core.documents import Document
+from langgraph.constants import END, START
+from langgraph.graph import StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Checkpointer, Command
+from pdf2image import convert_from_path
+from PIL.Image import Image
+
+from schemas.pdf2doc import ConversionStatus, PDF2DocState
+from utils import clean_text, rprint, validate_content
+
+VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
+
+
+def load_with_pymupdf4llm(
+  state: PDF2DocState,
+) -> dict[Literal["document", "status"], Document | ConversionStatus]:
+  """Loads PDF using PyMuPDF4LLM with fallback detection.
+
+  Args:
+    state: The current state containing the file metadata.
+
+  Returns:
+    A dictionary with the loaded document and conversion status.
+  """
+  rprint(
+    f"[bold blue]📄 Processing with[/] [bold orange1]PyMuPDF4LLM[/]\t\t{state.file_metadata.name}"
+  )
+
+  try:
+    with pymupdf.open(str(state.file_metadata.path)) as pymu_doc:
+      # Handle potential None metadata and ensure it's a mapping for unpacking
+      metadata: dict[str, str | Path | None] = {
+        **(pymu_doc.metadata or {}),
+        "path": state.file_metadata.path,
+      }
+
+      # Handle the return type of to_markdown (can be str or list[dict])
+      result: str | list[dict[str, str]] | None = pymupdf4llm.to_markdown(
+        doc=pymu_doc, show_progress=True
+      )
+
+      match result:
+        case str():
+          extracted_txt: str = result
+        case list():
+          # Join chunks if it returned a list of dicts (page_chunks=True case or version variation)
+          extracted_txt: str = "\n\n".join(
+            chunk.get("text", "") if isinstance(chunk, dict) else str(chunk) for chunk in result
+          )
+        case _:
+          extracted_txt: str = str(result)
+
+      doc: Document = Document(page_content=extracted_txt, metadata=metadata)
+
+      if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
+        return {"document": doc, "status": ConversionStatus.SUCCESS}
+
+      return {"document": doc, "status": ConversionStatus.PENDING}
+
+  except Exception as e:
+    rprint(f"[bold red]❌ Error in PyMuPDF4LLM for {state.file_metadata.name}:[/] {e}")
+    return {"status": ConversionStatus.PENDING}
+
+
+def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "update_parent_state"]:
+  """Determines whether to proceed or to OCR.
+
+  Args:
+    state: The current state of the PDF loader graph.
+
+  Returns:
+    Literal["load_with_rapidocr", "update_parent_state"]: The name of the next node (`"load_with_rapidocr"` or `"update_parent_state"`).
+  """
+
+  return "load_with_rapidocr" if state.status != ConversionStatus.SUCCESS else "update_parent_state"
+
+
+def load_with_rapidocr(
+  state: PDF2DocState,
+) -> dict[Literal["document", "status"], Document | ConversionStatus]:
+  """Loads PDF using RapidOCR fallback.
+
+  Args:
+    state: The current state containing the file metadata and initial document.
+
+  Returns:
+    A dictionary with the OCRed document and conversion status.
+  """
+  rprint(
+    f"[bold blue]📄 Processing with[/] [bold light_coral]RapidOCR[/]\t\t{state.file_metadata.name}"
+  )
+  try:
+    path = str(state.file_metadata.path)
+    # Convert PDF pages to images
+    pages2images: list[Image] = convert_from_path(path, fmt="png", dpi=200)
+
+    # Perform OCR
+    extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore
+    extracted_txt = clean_text(extraction_output)
+
+    metadata = (
+      state.document.metadata
+      if state.document
+      else {"path": path, "name": state.file_metadata.name}
+    )
+    doc = Document(page_content=extracted_txt, metadata=metadata)
+
+    if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
+      return {"document": doc, "status": ConversionStatus.SUCCESS}
+
+    rprint(f"[bold red]❌ OCR failed to extract quality text for:[/] {state.file_metadata.name}")
+    return {"document": doc, "status": ConversionStatus.PENDING}
+
+  except Exception as e:
+    rprint(f"[bold red]❌ Error in RapidOCR for {state.file_metadata.name}:[/] {e}")
+    return {"status": ConversionStatus.PENDING}
+
+
+def update_parent_state(state: PDF2DocState) -> Command:
+  """Updates the parent state with the results.
+
+  Uses Command.PARENT to ensure the fan-out/fan-in in the main graph
+  works correctly by updating the common lists.
+  """
+  update_key: Literal["loaded_docs", "unloaded_docs"] = (
+    "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"
+  )
+
+  # If both extraction methods failed with exceptions, state.document might be None.
+  # We rely on the parent state's reducer (add_docs) to handle this safely (e.g., by
+  # filtering it out or handling it as an empty update).
+  return Command(update={update_key: [state.document]}, graph=Command.PARENT)
+
+
+def build_pdf2doc_loader(checkpointer: Checkpointer = None) -> CompiledStateGraph:
+  """Constructs and compiles the state graph for PDF loading."""
+  graph: StateGraph[PDF2DocState] = StateGraph(PDF2DocState)
+
+  # Nodes
+  graph.add_node(load_with_pymupdf4llm)
+  graph.add_node(load_with_rapidocr)
+  graph.add_node(update_parent_state)
+
+  # Edges
+  graph.add_edge(START, "load_with_pymupdf4llm")
+  graph.add_conditional_edges(
+    source="load_with_pymupdf4llm",
+    path=continue_or_ocr,
+    path_map=["load_with_rapidocr", "update_parent_state"],
+  )
+  graph.add_edge("load_with_rapidocr", "update_parent_state")
+  graph.add_edge("update_parent_state", END)
+
+  # Compile
+  return graph.compile(checkpointer=checkpointer)

@@ -1,0 +1,117 @@
+"""Main orchestrator for the notification management system.
+
+This module coordinates the entire workflow, from loading and parsing PDF files
+(via parallel or sequential parsers) to extracting and classifying judicial
+resolutions using the notifications manager.
+"""
+
+from uuid import uuid4
+
+from dotenv import load_dotenv
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.constants import END, START
+from langgraph.graph import StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Checkpointer, Send, StateSnapshot
+
+from schemas.graph import FileMetadata, GraphState
+from schemas.pdf2doc import PDF2DocState
+from subgraphs.pdf2doc import build_pdf2doc_loader
+from utils import PDF_DIR, find_files, rprint
+
+load_dotenv()
+
+
+pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=True)
+
+
+def send_to_pdf2doc(state: GraphState) -> list[Send]:
+  """Parallelizes the conversion of PDF files to documents based on the number of PDF files.
+
+  Args:
+    state: The current state of the graph.
+
+  Returns:
+    list[Send]: A list of `Send` objects to be sent to the pdf2doc subgraph.
+  """
+  files: list[FileMetadata] = find_files(state.dir_path)
+  return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
+
+
+def sync_state(state: GraphState) -> dict:
+  """Synchronization barrier to consolidate parallel processing results.
+
+  When executed, it ensures that all 'pdf2doc' nodes have finished updating
+  the main graph state.
+
+  Args:
+    state: The current state of the graph.
+
+  Returns:
+    dict: An empty dictionary to signal no state updates.
+  """
+  return {}
+
+
+# COMPILE GRAPH
+def build_graph(checkpointer: Checkpointer = None) -> CompiledStateGraph:
+  """Constructs and compiles the state graph for parsing and managing notifications.
+
+  Args:
+    checkpointer (Checkpointer): A checkpoint saver object or flag.
+      - If provided, this `Checkpointer` serves as a fully versioned "short-term memory" for the graph,
+        allowing it to be paused, resumed, and replayed from any point.
+      - If `None`, it may inherit the parent graph's checkpointer when used as a subgraph.
+      - If `False`, it will not use or inherit any checkpointer.
+
+  Returns:
+    The compiled graph (`CompiledStateGraph`) ready for execution.
+  """
+
+  graph: StateGraph = StateGraph(GraphState)
+
+  # Nodes
+  graph.add_node("pdf2doc", pdf2doc)
+  graph.add_node(sync_state, defer=True)
+
+  # Edges
+  graph.add_conditional_edges(source=START, path=send_to_pdf2doc, path_map=["pdf2doc"])
+  graph.add_edge("pdf2doc", "sync_state")
+  graph.add_edge("sync_state", END)
+
+  # Compile
+  return graph.compile(checkpointer=checkpointer)
+
+
+if __name__ == "__main__":
+  graph: CompiledStateGraph = build_graph(checkpointer=MemorySaver())
+
+  kickoff_state: GraphState = GraphState(dir_path=PDF_DIR)
+  config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())[:5]})
+
+  for event in graph.stream(kickoff_state, config=config, stream_mode="updates", subgraphs=True):
+    # rprint(f"{event}\n\n")
+    pass
+
+  snapshot: StateSnapshot = graph.get_state(config)
+  # rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)
+  loaded_docs = snapshot.values.get("loaded_docs", [])
+  rprint(f"\n\n[bold sea_green1]> LOADED:[/] {len(loaded_docs)}")
+  for i, d in enumerate(loaded_docs):
+    rprint(
+      f"\n[bold light_coral]> DOC N°:[/] [bold grey93]{i}[/]",
+      f"\n[bold sky_blue2]> METADATA:[/] [grey93]{d.metadata['title']}[/]",
+      f"\n[bold yellow]> CONTENT:[/]\n[grey93]{d.page_content}[/]",
+      f"\n\n[bold cyan]{'===' * 15}[/]",
+    )
+
+  unloaded_docs = snapshot.values.get("unloaded_docs", [])
+  rprint(f"\n\n\n\n[bold red1]> UNLOADED:[/] {len(unloaded_docs)}")
+  for i, d in enumerate(unloaded_docs):
+    rprint(
+      f"\n[bold light_coral]> DOC N°:[/] [bold grey74]{i}[/]",
+      f"\n[bold sky_blue2]> METADATA:[/] [grey74]{d.metadata['title']}[/]",
+      f"\n[bold yellow]> CONTENT:[/]\n[grey74]{d.page_content}[/]",
+      f"\n\n[bold cyan]{'===' * 15}[/]",
+    )
