@@ -1,92 +1,85 @@
-# Administrador de Notificaciones Judiciales
+# ⚖️ Administrador de Notificaciones Judiciales
 
-Sistema inteligente para el procesamiento automatizado de notificaciones judiciales utilizando LLMs. Este proyecto emplea LangGraph para orquestar un workflow que extrae, analiza y clasifica resoluciones judiciales contenidas en documentos PDF según la clasificación del [Código Procesal Civil y Comercial de la Nación](https://servicios.infoleg.gob.ar/infolegInternet/anexos/15000-19999/16547/texact.htm).
-
----
-
-## 1. Capacidades core 🚀
-
-El administrador procesa notificaciones judiciales mediante un pipeline que:
-
-1. 📄 **Parsea PDFs:** para extraer el contenido textual (con OCR cuando es necesario)
-2. 🧠 **Extrae resoluciones:** identifica y separa automáticamente
-3. 🏷️ **Clasifica resoluciones:** según su tipo legal (providencia simple, sentencia interlocutoria, sentencia homologatoria o sentencia definitiva)
-
-El sistema utiliza paralelización para procesar múltiples documentos simultáneamente y mantiene checkpointing para trazabilidad completa del workflow.
+Sistema inteligente de alto rendimiento para el procesamiento y orquestación de notificaciones judiciales. Este proyecto utiliza **LangGraph** para implementar un workflow robusto de extracción de datos, diseñado para manejar documentos complejos, escaneos de baja calidad y procesamiento paralelo.
 
 ---
 
-## 2. Arquitectura del sistema 🏗️
+## 🚀 Capacidades Core
 
-El sistema opera mediante tres grafos interconectados que garantizan escalabilidad y trazabilidad:
+El sistema implementa un pipeline de pre-procesamiento avanzado que garantiza la integridad de la información antes de su análisis por LLMs:
 
-- **`parser_graph`** (`pdf_parser_with_parallelization.py`): Carga y parsea PDFs en paralelo
-- **`manager_graph`** (`notifications_manager.py`): Extrae y clasifica resoluciones usando LLMs
-- **`orchestrator_graph`** (`orchestrator.py`): Coordina el flujo completo entre parser y manager
+1. **Orquestación en Paralelo**: Procesa múltiples documentos simultáneamente utilizando mecanismos de *fan-out/fan-in* en LangGraph.
+2. **Parsing Inteligente (Multi-estrategia)**:
+    - **Nivel 1 (Directo)**: Extracción de Markdown estructurado con `PyMuPDF4LLM`.
+    - **Nivel 2 (Fallback OCR)**: Detección automática de texto corrupto o insuficiente con fallback a `RapidOCR`.
+3. **Validación de Calidad**: Filtros heurísticos basados en ratio de caracteres válidos y detección de palabras clave críticas.
+4. **Trazabilidad Total**: Sistema de check-pointing mediante `MemorySaver` para persistencia y depuración de estados.
 
 ---
 
-## 3. Requisitos e instalación 🛠️
+## 🏗️ Arquitectura del Sistema
 
-### 3.1 Pre-requisitos
+La lógica del proyecto se organiza en una estructura modular y escalable:
 
-- Python 3.13+
-- [uv](https://github.com/astral-sh/uv) (gestor de paquetes ultrarrápido)
+- **`graph.py`**: El orquestador principal que define el flujo global, gestiona el estado compartido y coordina la paralelización de tareas.
+- **`subgraphs/pdf2doc.py`**: Sub-grafo especializado en la conversión de PDF a Documento. Implementa la lógica de reintento, validación y fallback a OCR.
+- **`schemas/`**: Definiciones de estado (Pydantic models) y reducers personalizados para el manejo atómico de resultados.
+- **`utils.py`**: Motor de utilidades para limpieza de texto, validación de contenido e inicialización de proveedores de LLM (Google AI, Groq).
 
-### 3.2 Setup
+---
+
+## 🛠️ Instalación y Setup
+
+### Requisitos
+
+- **Python 3.13+**
+- [uv](https://github.com/astral-sh/uv) para gestión de dependencias.
+
+### Configuración
 
 ```bash
-# Clonar el repositorio
+# 1. Clonar y entrar al repositorio
 git clone https://github.com/francisco-bisso/administrador_de_notificaciones.git
 cd administrador_de_notificaciones
 
-# Instalar dependencias con uv
+# 2. Instalar dependencias
 uv sync
 
-# Configurar variables de entorno
-cp .env.example .env  # Crear archivo .env con tus API keys
+# 3. Configurar entorno
+cp .env.example .env
+# Edita .env con tus GOOGLE_API_KEY o GROQ_API_KEY
 ```
-
-### 3.3 Variables de entorno
-
-- `GOOGLE_API_KEY`: API key de Google AI
-- `GROQ_API_KEY`: API key de Groq
 
 ---
 
-## 4. Uso 💻
+## 💻 Uso
 
-### 4.1 Flujo completo
+### Ejecución del Pipeline
+
+Para procesar todos los documentos dentro de `sample_notifications/`:
 
 ```bash
-uv run orchestrator.py
+uv run graph.py
 ```
 
-Procesa los PDFs en el directorio `sample_notifications/`.
+El sistema mostrará una visualización enriquecida en la terminal (vía `Rich`) con el estado de cada documento procesado, indicando si se utilizó la extracción directa o el fallback OCR.
 
 ---
 
-### 4.2 Ejecutar componentes individuales
+## 📦 Dependencias Principales
 
-Ideal para debugging o procesos específicos:
-
-- Solo Parsing: `uv run pdf_parser_with_parallelization.py`
-- Solo Clasificación: `uv run notifications_manager.py` (Requiere estados previos guardados)
-
-```bash
-# Solo parsear PDFs
-uv run pdf_parser_with_parallelization.py
-
-# Solo procesar notificaciones (requiere docs ya parseados)
-uv run notifications_manager.py
-```
+- **LangGraph & LangChain**: Orquestación de grafos de estado y abstracción de prompts.
+- **PyMuPDF4LLM**: Parsing de PDF optimizado para LLMs.
+- **RapidOCR**: Motor de OCR liviano y eficiente para fallbacks.
+- **Trustcall**: Extracción estructurada (vía utilidades).
+- **Rich**: Interfaz de usuario avanzada en terminal.
 
 ---
 
-## 5. Dependencias principales 📦
+## 🗺️ Roadmap
 
-- **`LangChain`** & **`LangGraph`**: orquestación del workflow con LLMs
-- **`Trustcall`**: extracción estructurada confiable
-- **`PyMuPDF`** & **`PyMuPDF4LLM`**: parsing de PDFs
-- **`RapidOCR`**: reconocimiento óptico de caracteres
-- **`Rich`**: visualización en terminal
+- [ ] Integración del módulo de clasificación legal de resoluciones.
+- [ ] ...
+
+---
+*Desarrollado con foco en la precisión jurídica y eficiencia técnica.*
