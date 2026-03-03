@@ -11,6 +11,8 @@ from typing import Annotated
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
+from schemas.doc2rulings import DespachoJudicialBase
+
 
 # SCHEMAS
 class FileMetadata(BaseModel):
@@ -26,15 +28,13 @@ class FileMetadata(BaseModel):
 
 
 # REDUCERS
-def add_docs(
-  existing: list[Document] | None, new: list[Document] | Document | None
-) -> list[Document]:
-  """Reduces the list of documents by merging existing and new results.
+def merge_lists(existing: list | None, new: list | None) -> list:
+  """Reduces the existing list by merging it with a new list.
 
-  Filters out None values to ensure the state remains a clean list of Documents.
+  Filters out None values to ensure the state remains a clean list.
 
   Args:
-    existing: The current list of documents in the state.
+    existing: The current list in the state.
     new: New document(s) to add, or None.
 
   Returns:
@@ -49,7 +49,7 @@ def add_docs(
   new_list = new if isinstance(new, list) else [new]
 
   # Filter None values from the new batch
-  cleaned_new = [doc for doc in new_list if doc is not None]
+  cleaned_new = [item for item in new_list if item is not None]
 
   return existing + cleaned_new
 
@@ -65,9 +65,12 @@ class GraphState(BaseModel):
   """
 
   dir_path: Path | str = Field(description="The path to the directory containing the PDF files.")
-  loaded_docs: Annotated[list[Document], add_docs] = Field(
+  loaded_docs: Annotated[list[Document], merge_lists] = Field(
     default_factory=list, description="The list of documents that were loaded successfully."
   )
-  unloaded_docs: Annotated[list[Document], add_docs] = Field(
+  unloaded_docs: Annotated[list[Document], merge_lists] = Field(
     default_factory=list, description="The list of documents that were not loaded."
+  )
+  court_rulings: Annotated[list[DespachoJudicialBase], merge_lists] = Field(
+    default_factory=list, description="The list of court processed rulings."
   )

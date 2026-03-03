@@ -12,6 +12,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from rich.console import Console
 from rich.progress import track
+from rich.prompt import Prompt
 from rich.theme import Theme
 from rich.traceback import install
 
@@ -211,9 +212,9 @@ custom_theme = Theme(
   }
 )
 
-# REWRITE BUILT-IN FUNCTIONS
+# RICH
 con = Console(tab_size=4, theme=custom_theme)
-rinput = con.input
+ask = Prompt.ask
 rprint = con.print
 
 install(console=con)

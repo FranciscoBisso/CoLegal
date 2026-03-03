@@ -44,7 +44,7 @@ class MetadatosDespachoJudicial(BaseModel):
   )
 
 
-class EstructuraDespachoJudicial(MetadatosDespachoJudicial):
+class DespachoJudicialBase(MetadatosDespachoJudicial):
   """Representación integral de un despacho judicial.
 
   Este modelo se utiliza para realizar una extracción técnica de documentos judiciales.
@@ -73,6 +73,6 @@ class Doc2RulingsState(BaseModel):
   document: Document = Field(
     description="The document that contains the text of the court rulings."
   )
-  parsed_court_rulings: EstructuraDespachoJudicial | None = Field(
+  parsed_court_rulings: DespachoJudicialBase | None = Field(
     default=None, description="The parsed court rulings. Default value is `None`."
   )

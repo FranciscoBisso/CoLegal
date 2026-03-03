@@ -5,6 +5,7 @@ This module coordinates the entire workflow, from loading and parsing PDF files
 resolutions using the notifications manager.
 """
 
+from http.client import CONTINUE
 from typing import Never
 from uuid import uuid4
 
@@ -21,10 +22,9 @@ from schemas.graph import FileMetadata, GraphState
 from schemas.pdf2doc import PDF2DocState
 from subgraphs.doc2rulings import build_doc2ruling_parser
 from subgraphs.pdf2doc import build_pdf2doc_loader
-from utils import PDF_DIR, find_files, rprint
+from utils import PDF_DIR, ask, con, find_files, rprint
 
 load_dotenv()
-
 
 pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=True)
 doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=True)
@@ -118,22 +118,41 @@ if __name__ == "__main__":
 
   snapshot: StateSnapshot = graph.get_state(config)
   # rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)
-  loaded_docs = snapshot.values.get("loaded_docs", [])
-  rprint(f"\n\n[bold sea_green1]> LOADED:[/] {len(loaded_docs)}")
-  for i, d in enumerate(loaded_docs):
-    rprint(
-      f"\n[bold light_coral]> DOC N°:[/] [bold grey93]{i}[/]",
-      f"\n[bold sky_blue2]> METADATA:[/] [grey93]{d.metadata['title']}[/]",
-      f"\n[bold yellow]> CONTENT:[/]\n[grey93]{d.page_content}[/]",
-      f"\n\n[bold cyan]{'===' * 15}[/]",
-    )
 
-  unloaded_docs = snapshot.values.get("unloaded_docs", [])
-  rprint(f"\n\n\n\n[bold red1]> UNLOADED:[/] {len(unloaded_docs)}")
-  for i, d in enumerate(unloaded_docs):
-    rprint(
-      f"\n[bold light_coral]> DOC N°:[/] [bold grey74]{i}[/]",
-      f"\n[bold sky_blue2]> METADATA:[/] [grey74]{d.metadata['title']}[/]",
-      f"\n[bold yellow]> CONTENT:[/]\n[grey74]{d.page_content}[/]",
-      f"\n\n[bold cyan]{'===' * 15}[/]",
-    )
+  ask4docs: str = "\n\n\n\n[bold yellow]> SHOW LOADED DOCS?[/]"
+  if (
+    ask(case_sensitive=False, choices=["Y", "N"], console=con, default="Y", prompt=ask4docs) == "Y"
+  ):
+    loaded_docs = snapshot.values.get("loaded_docs", [])
+    rprint(f"\n\n[bold sea_green1]> LOADED:[/] {len(loaded_docs)}")
+    for i, d in enumerate(loaded_docs):
+      rprint(
+        f"\n[bold light_coral]> DOC N°:[/] [bold grey93]{i}[/]",
+        f"\n[bold sky_blue2]> METADATA:[/] [grey93]{d.metadata['title']}[/]",
+        f"\n[bold yellow]> CONTENT:[/]\n[grey93]{d.page_content}[/]",
+        f"\n\n[bold cyan]{'===' * 15}[/]",
+      )
+
+    unloaded_docs = snapshot.values.get("unloaded_docs", [])
+    rprint(f"\n\n\n\n[bold red1]> UNLOADED:[/] {len(unloaded_docs)}")
+    for i, d in enumerate(unloaded_docs):
+      rprint(
+        f"\n[bold light_coral]> DOC N°:[/] [bold grey74]{i}[/]",
+        f"\n[bold sky_blue2]> METADATA:[/] [grey74]{d.metadata['title']}[/]",
+        f"\n[bold yellow]> CONTENT:[/]\n[grey74]{d.page_content}[/]",
+        f"\n\n[bold cyan]{'===' * 15}[/]",
+      )
+
+  ask4rulings: str = "\n\n\n\n[bold yellow]> SHOW COURT RULINGS?[/]"
+  if (
+    ask(case_sensitive=False, choices=["Y", "N"], console=con, default="Y", prompt=ask4rulings)
+    == "Y"
+  ):
+    court_rulings = snapshot.values.get("court_rulings", [])
+    rprint(f"\n\n[bold sky_blue2]> COURT RULINGS:[/] {len(court_rulings)}")
+    for i, ruling in enumerate(court_rulings):
+      rprint(
+        f"\n[bold light_coral]> RULING N°:[/] [bold grey74]{i}[/]",
+        ruling,
+        f"\n\n[bold cyan]{'===' * 15}[/]",
+      )

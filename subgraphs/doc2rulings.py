@@ -6,13 +6,14 @@ extracting relevant legal resolutions, and classifying their nature.
 
 from typing import Literal
 
+from langchain_core.runnables import Runnable
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Checkpointer, Command
 
-from schemas.doc2rulings import Doc2RulingsState
-from utils import rprint
+from schemas.doc2rulings import DespachoJudicialBase, Doc2RulingsState
+from utils import select_llm
 
 
 def parse_ruling(state: Doc2RulingsState):
@@ -21,7 +22,11 @@ def parse_ruling(state: Doc2RulingsState):
   Args:
     state: Current subgraph state containing the document text.
   """
-  pass
+  st_llm: Runnable = select_llm("gmn25flash").with_structured_output(DespachoJudicialBase)
+
+  output = st_llm.invoke(state.document.page_content)
+
+  return {"parsed_court_rulings": output} if isinstance(output, DespachoJudicialBase) else {}
 
 
 def extract_court_resolutions(state: Doc2RulingsState):
@@ -53,7 +58,7 @@ def update_parent_state(state: Doc2RulingsState) -> Command:
   Returns:
     A `Command` object targeting the parent graph with state updates.
   """
-  update_key: Literal["parsed_court_rulings"] = "parsed_court_rulings"
+  update_key: Literal["court_rulings"] = "court_rulings"
 
   return Command(update={update_key: [state.parsed_court_rulings]}, graph=Command.PARENT)
 
