@@ -5,7 +5,6 @@ This module coordinates the entire workflow, from loading and parsing PDF files
 resolutions using the notifications manager.
 """
 
-from http.client import CONTINUE
 from typing import Never
 from uuid import uuid4
 
