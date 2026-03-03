@@ -22,6 +22,7 @@ El sistema implementa un pipeline de pre-procesamiento avanzado que garantiza la
 La lógica del proyecto se organiza en una estructura modular y escalable:
 
 - **`graph.py`**: El orquestador principal que define el flujo global, gestiona el estado compartido y coordina la paralelización de tareas.
+- **`subgraphs/doc2rulings.py`**: Sub-grafo especializado en la extracción, análisis y clasificación de resoluciones judiciales.
 - **`subgraphs/pdf2doc.py`**: Sub-grafo especializado en la conversión de PDF a Documento. Implementa la lógica de reintento, validación y fallback a OCR.
 - **`schemas/`**: Definiciones de estado (Pydantic models) y reducers personalizados para el manejo atómico de resultados.
 - **`utils.py`**: Motor de utilidades para limpieza de texto, validación de contenido e inicialización de proveedores de LLM (Google AI, Groq).
