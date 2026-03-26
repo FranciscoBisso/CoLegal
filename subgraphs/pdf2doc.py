@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Literal
 
 import pymupdf.layout  # noqa: F401
-import pymupdf4llm
 from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
 from langchain_core.documents import Document
 from langgraph.constants import END, START
@@ -18,16 +17,19 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Checkpointer, Command
 from pdf2image import convert_from_path
 from PIL.Image import Image
+from pymupdf4llm import to_markdown
 
 from schemas.pdf2doc import ConversionStatus, PDF2DocState
-from utils import clean_text, rprint, validate_content
+from utils import GraphErrors, clean_text, rprint, validate_content
 
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 
 
 def load_with_pymupdf4llm(
   state: PDF2DocState,
-) -> dict[Literal["document", "status"], Document | ConversionStatus]:
+) -> dict[
+  Literal["document", "errors", "status"], Document | tuple[GraphErrors] | ConversionStatus
+]:
   """Loads PDF using PyMuPDF4LLM with fallback detection.
 
   Args:
@@ -49,9 +51,7 @@ def load_with_pymupdf4llm(
       }
 
       # Handle the return type of to_markdown (can be str or list[dict])
-      result: str | list[dict[str, str]] | None = pymupdf4llm.to_markdown(
-        doc=pymu_doc, show_progress=True
-      )
+      result: str | list[dict[str, str]] | None = to_markdown(doc=pymu_doc, show_progress=True)
 
       match result:
         case str():
@@ -66,14 +66,31 @@ def load_with_pymupdf4llm(
 
       doc: Document = Document(page_content=extracted_txt, metadata=metadata)
 
-      if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
-        return {"document": doc, "status": ConversionStatus.SUCCESS}
-
-      return {"document": doc, "status": ConversionStatus.PENDING}
+      return (
+        {"document": doc, "status": ConversionStatus.SUCCESS}
+        if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS)
+        else {
+          "document": doc,
+          "errors": (
+            GraphErrors(
+              node="load_with_pymupdf4llm",
+              error_msg=f"❌ PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
+            ),
+          ),
+          "status": ConversionStatus.PENDING,
+        }
+      )
 
   except Exception as e:
-    rprint(f"[bold red]❌ Error in PyMuPDF4LLM for {state.file_metadata.name}:[/] {e}")
-    return {"status": ConversionStatus.PENDING}
+    return {
+      "status": ConversionStatus.PENDING,
+      "errors": (
+        GraphErrors(
+          node="load_with_pymupdf4llm",
+          error_msg=f"❌ PyMuPDF4LLM Error ({state.file_metadata.name}): {e}",
+        ),
+      ),
+    }
 
 
 def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "update_parent_state"]:
@@ -91,7 +108,9 @@ def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "updat
 
 def load_with_rapidocr(
   state: PDF2DocState,
-) -> dict[Literal["document", "status"], Document | ConversionStatus]:
+) -> dict[
+  Literal["document", "errors", "status"], Document | tuple[GraphErrors] | ConversionStatus
+]:
   """Loads PDF using RapidOCR fallback.
 
   Args:
@@ -122,12 +141,27 @@ def load_with_rapidocr(
     if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
       return {"document": doc, "status": ConversionStatus.SUCCESS}
 
-    rprint(f"[bold red]❌ OCR failed to extract quality text for:[/] {state.file_metadata.name}")
-    return {"document": doc, "status": ConversionStatus.PENDING}
+    return {
+      "document": doc,
+      "errors": (
+        GraphErrors(
+          node="load_with_rapidocr",
+          error_msg=f"❌ RapidOCR failed to extract quality text for: `{state.file_metadata.name}`",
+        ),
+      ),
+      "status": ConversionStatus.PENDING,
+    }
 
   except Exception as e:
-    rprint(f"[bold red]❌ Error in RapidOCR for {state.file_metadata.name}:[/] {e}")
-    return {"status": ConversionStatus.PENDING}
+    return {
+      "status": ConversionStatus.PENDING,
+      "errors": (
+        GraphErrors(
+          node="load_with_rapidocr",
+          error_msg=f"❌ RapidOCR Error ({state.file_metadata.name}): {e}",
+        ),
+      ),
+    }
 
 
 def update_parent_state(state: PDF2DocState) -> Command:
@@ -136,14 +170,16 @@ def update_parent_state(state: PDF2DocState) -> Command:
   Uses Command.PARENT to ensure the fan-out/fan-in in the main graph
   works correctly by updating the common lists.
   """
-  update_key: Literal["loaded_docs", "unloaded_docs"] = (
+  doc_destination: Literal["loaded_docs", "unloaded_docs"] = (
     "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"
   )
 
   # If both extraction methods failed with exceptions, state.document might be None.
   # We rely on the parent state's reducer (add_docs) to handle this safely (e.g., by
   # filtering it out or handling it as an empty update).
-  return Command(update={update_key: [state.document]}, graph=Command.PARENT)
+  return Command(
+    update={doc_destination: [state.document], "errors": state.errors}, graph=Command.PARENT
+  )
 
 
 def build_pdf2doc_loader(checkpointer: Checkpointer = None) -> CompiledStateGraph:

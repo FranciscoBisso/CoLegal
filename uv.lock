@@ -3,7 +3,7 @@ revision = 3
 requires-python = ">=3.13"
 
 [[package]]
-name = "administrador-de-notificaciones"
+name = "administrador-de-despachos"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
@@ -12,6 +12,7 @@ dependencies = [
     { name = "langchain-google-genai" },
     { name = "langchain-groq" },
     { name = "langgraph" },
+    { name = "liteparse" },
     { name = "pdf2image" },
     { name = "pillow" },
     { name = "pydantic" },
@@ -36,6 +37,7 @@ requires-dist = [
     { name = "langchain-google-genai", specifier = ">=4.2.1" },
     { name = "langchain-groq", specifier = ">=1.1.2" },
     { name = "langgraph", specifier = ">=1.0.9" },
+    { name = "liteparse", specifier = ">=1.2.0" },
     { name = "pdf2image", specifier = ">=1.17.0" },
     { name = "pillow", specifier = ">=12.1.1" },
     { name = "pydantic", specifier = ">=2.12.5" },
@@ -791,6 +793,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/d1/bd/1f11fd1203ced8aee16b24fe8709edef60e692fdfbec50a81fb9fd530d53/langsmith-0.7.7.tar.gz", hash = "sha256:2294d3c4a5a8205ef38880c1c412d85322e6055858ae999ef6641c815995d437", size = 1058459, upload-time = "2026-02-25T19:21:35.293Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/a6/6025ccbdffe3533d444cdd0e989ff29bd273cb0ea6701c91dbbfeecc657a/langsmith-0.7.7-py3-none-any.whl", hash = "sha256:ef3d0aff77917bf3776368e90f387df5ffd7cb7cff11ece0ec4fd227e433b5de", size = 339539, upload-time = "2026-02-25T19:21:33.719Z" },
+]
+
+[[package]]
+name = "liteparse"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/26/b6c9d0e5da1f913327b7eecfea33063eecd1fbcefc49cb8c0d53c263a03b/liteparse-1.2.0.tar.gz", hash = "sha256:c6709e657905b39e72e1be03d75c650e157d41ee2ea4749389141712e1f5eaaf", size = 29460, upload-time = "2026-03-26T15:40:57.885Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5c/fc/6678c63b9e4d859b3e0058acb8c5d332a172073fd425b64cfe7a7375ae9c/liteparse-1.2.0-py3-none-any.whl", hash = "sha256:8ed166e94e909beef2b65860efa1b17792207c3e8e1a8e158d86c0e9fc155199", size = 8687, upload-time = "2026-03-26T15:40:57.01Z" },
 ]
 
 [[package]]

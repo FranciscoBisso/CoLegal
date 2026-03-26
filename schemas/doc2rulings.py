@@ -5,9 +5,12 @@ extraction and state management within the notification analysis subgraph.
 """
 
 import datetime
+from typing import Annotated
 
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
+
+from utils import GraphErrors, merge_tuples
 
 
 # SCHEMAS
@@ -66,12 +69,20 @@ class Doc2RulingsState(BaseModel):
   """Represents the internal state for the court ruling subgraph.
 
   Attributes:
+    court_resolutions (EstructuraDespachoJudicial | None): The extracted court resolutions. Default is `None`.
     document (Document): Source document containing the text to be processed.
+    errors (Annotated[tuple[GraphErrors, ...], operator.add]): The errors encountered during graph execution.
     parsed_court_rulings (EstructuraDespachoJudicial | None): The resulting structured extraction of court rulings. Default is `None`.
   """
 
+  court_resolutions: DespachoJudicialBase | None = Field(
+    default=None, description="The extracted court resolutions. Default value is `None`."
+  )
   document: Document = Field(
     description="The document that contains the text of the court rulings."
+  )
+  errors: Annotated[tuple[GraphErrors, ...] | None, merge_tuples] = Field(
+    default=None, description="The collection of errors encountered during graph execution."
   )
   parsed_court_rulings: DespachoJudicialBase | None = Field(
     default=None, description="The parsed court rulings. Default value is `None`."

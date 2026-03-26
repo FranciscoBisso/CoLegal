@@ -14,22 +14,22 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Checkpointer, Send, StateSnapshot
+from langgraph.types import Checkpointer, Command, Send, StateSnapshot
 
 from schemas.doc2rulings import Doc2RulingsState
-from schemas.graph import FileMetadata, GraphState
+from schemas.graph import GraphState
 from schemas.pdf2doc import PDF2DocState
 from subgraphs.doc2rulings import build_doc2ruling_parser
 from subgraphs.pdf2doc import build_pdf2doc_loader
-from utils import PDF_DIR, ask, con, find_files, rprint
+from utils import PDF_DIR, FileMetadata, GraphErrors, ask, con, find_files, rprint
 
 load_dotenv()
 
-pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=True)
-doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=True)
+pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=MemorySaver())
+doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=MemorySaver())
 
 
-def send_to_pdf2doc(state: GraphState) -> list[Send]:
+def send_to_pdf2doc(state: GraphState) -> list[Send] | Command:
   """Parallelizes the conversion of PDF files to documents based on the number of PDF files.
 
   Args:
@@ -38,8 +38,15 @@ def send_to_pdf2doc(state: GraphState) -> list[Send]:
   Returns:
     list[Send]: A list of `Send` objects to be sent to the pdf2doc subgraph.
   """
-  files: list[FileMetadata] = find_files(state.dir_path)
-  return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
+  try:
+    files: list[FileMetadata] = find_files(state.dir_path)
+    return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
+
+  except Exception as e:
+    return Command(
+      update={"errors": (GraphErrors(node="send_to_pdf2doc", error_msg=str(e)),)},
+      goto=END,
+    )
 
 
 def sync_state(state: GraphState) -> dict[Never, Never]:
@@ -57,7 +64,7 @@ def sync_state(state: GraphState) -> dict[Never, Never]:
   return {}
 
 
-def send_to_doc2ruling_parser(state: GraphState) -> list[Send]:
+def send_to_doc2ruling_parser(state: GraphState) -> list[Send] | Command:
   """Parallelizes the parsing of court notifications based on the number of documents.
 
   Args:
@@ -66,6 +73,19 @@ def send_to_doc2ruling_parser(state: GraphState) -> list[Send]:
   Returns:
     list[Send]: A list of `Send` objects to be sent to the doc2ruling subgraph.
   """
+  if state.loaded_docs is None:
+    return Command(
+      update={
+        "errors": (
+          GraphErrors(
+            node="send_to_doc2ruling_parser",
+            error_msg='AttributeError: no `"loaded_docs"` in state',
+          ),
+        ),
+      },
+      goto=END,
+    )
+
   return [Send(node="doc2ruling", arg=Doc2RulingsState(document=doc)) for doc in state.loaded_docs]
 
 
@@ -95,11 +115,13 @@ def build_graph(checkpointer: Checkpointer = None) -> CompiledStateGraph:
   # Edges
   graph.add_conditional_edges(source=START, path=send_to_pdf2doc, path_map=["pdf2doc"])
   graph.add_edge("pdf2doc", "sync_state_1")
-  graph.add_conditional_edges(
-    source="sync_state_1", path=send_to_doc2ruling_parser, path_map=["doc2ruling"]
-  )
-  graph.add_edge("doc2ruling", "sync_state_2")
-  graph.add_edge("sync_state_2", END)
+  graph.add_edge("sync_state_1", END)
+
+  # graph.add_conditional_edges(
+  #   source="sync_state_1", path=send_to_doc2ruling_parser, path_map=["doc2ruling"]
+  # )
+  # graph.add_edge("doc2ruling", "sync_state_2")
+  # graph.add_edge("sync_state_2", END)
 
   # Compile
   return graph.compile(checkpointer=checkpointer)
@@ -107,7 +129,6 @@ def build_graph(checkpointer: Checkpointer = None) -> CompiledStateGraph:
 
 if __name__ == "__main__":
   graph: CompiledStateGraph = build_graph(checkpointer=MemorySaver())
-
   kickoff_state: GraphState = GraphState(dir_path=PDF_DIR)
   config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())[:5]})
 
@@ -115,8 +136,7 @@ if __name__ == "__main__":
     # rprint(f"{event}\n\n")
     pass
 
-  snapshot: StateSnapshot = graph.get_state(config)
-  # rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)
+  snapshot: StateSnapshot = graph.get_state(config, subgraphs=True)
 
   ask4docs: str = "\n\n\n\n[bold yellow]> SHOW LOADED DOCS?[/]"
   if (
@@ -155,3 +175,5 @@ if __name__ == "__main__":
         ruling,
         f"\n\n[bold cyan]{'===' * 15}[/]",
       )
+
+  rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", snapshot.values)

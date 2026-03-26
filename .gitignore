@@ -1,7 +1,6 @@
-prompts.py
-drafts/prompts_drafts.py
 .DS_Store
 marco_conceptual.md
+prompts/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

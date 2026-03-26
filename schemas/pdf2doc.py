@@ -1,11 +1,12 @@
 """State definitions for the PDF loader workflow."""
 
 from enum import Enum
+from typing import Annotated
 
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from schemas.graph import FileMetadata
+from utils import FileMetadata, GraphErrors, merge_tuples
 
 
 # ENUMS
@@ -20,11 +21,15 @@ class PDF2DocState(BaseModel):
 
   Attributes:
     document (Document | None): The loaded document.
+    errors (Annotated[tuple[GraphErrors], merge_tuples]): The collection of errors encountered during graph execution.
     file_metadata (FileMetadata): The file's metadata: name and path.
     status (ConversionStatus): The conversion's status: PENDING or SUCCESS.
   """
 
   document: Document | None = Field(default=None, description="The loaded document.")
+  errors: Annotated[tuple[GraphErrors, ...] | None, merge_tuples] = Field(
+    default=None, description="The collection of errors encountered during graph execution."
+  )
   file_metadata: FileMetadata = Field(description="The file's metadata.")
   status: ConversionStatus = Field(
     default=ConversionStatus.PENDING, description="The conversion's status: PENDING or SUCCESS."
