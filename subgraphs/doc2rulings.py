@@ -14,8 +14,9 @@ from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Checkpointer, Command
 
+from schemas.common import GraphErrors
 from schemas.doc2rulings import DespachoJudicialBase, Doc2RulingsState
-from utils import CWD, GraphErrors, load_md_file, select_llm
+from utils.helpers import CWD, load_md_file, select_llm
 
 prompts: Path = CWD / "prompts"
 

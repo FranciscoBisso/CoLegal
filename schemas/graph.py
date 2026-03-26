@@ -11,8 +11,8 @@ from typing import Annotated
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
+from schemas.common import GraphErrors, merge_lists, merge_tuples
 from schemas.doc2rulings import DespachoJudicialBase
-from utils import GraphErrors, merge_lists, merge_tuples
 
 
 # STATES

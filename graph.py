@@ -16,12 +16,14 @@ from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Checkpointer, Command, Send, StateSnapshot
 
+from schemas.common import GraphErrors
 from schemas.doc2rulings import Doc2RulingsState
 from schemas.graph import GraphState
 from schemas.pdf2doc import PDF2DocState
 from subgraphs.doc2rulings import build_doc2ruling_parser
 from subgraphs.pdf2doc import build_pdf2doc_loader
-from utils import PDF_DIR, FileMetadata, GraphErrors, ask, con, find_files, rprint
+from utils.helpers import PDF_DIR, FileMetadata, find_files
+from utils.rich import ask, con, rprint
 
 load_dotenv()
 

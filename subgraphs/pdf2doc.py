@@ -19,8 +19,10 @@ from pdf2image import convert_from_path
 from PIL.Image import Image
 from pymupdf4llm import to_markdown
 
+from schemas.common import GraphErrors
 from schemas.pdf2doc import ConversionStatus, PDF2DocState
-from utils import GraphErrors, clean_text, rprint, validate_content
+from utils.helpers import clean_text, validate_content
+from utils.rich import rprint
 
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 

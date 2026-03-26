@@ -6,7 +6,8 @@ from typing import Annotated
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from utils import FileMetadata, GraphErrors, merge_tuples
+from schemas.common import GraphErrors, merge_tuples
+from utils.helpers import FileMetadata
 
 
 # ENUMS

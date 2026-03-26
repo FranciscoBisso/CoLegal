@@ -47,4 +47,4 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
-module-name = ["schemas", "subgraphs"]
+module-name = ["schemas", "subgraphs", "utils"]
