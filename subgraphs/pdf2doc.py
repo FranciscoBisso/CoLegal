@@ -30,13 +30,19 @@ VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 def load_with_pymupdf4llm(
   state: PDF2DocState,
 ) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
-  """Loads PDF using PyMuPDF4LLM with fallback detection.
+  """Extracts document text from a PDF using `PyMuPDF4LLM`.
+
+  Performs text extraction and validates the result using predefined keywords.
+  If quality is insufficient or an exception occurs, it returns a `PENDING` status to signal for an OCR fallback.
 
   Args:
     state: The current state containing the file metadata.
 
   Returns:
-    A dictionary with the loaded document and conversion status.
+    A dictionary containing:
+      - `"document"`: The LangChain `Document` with extracted text.
+      - `"status"`: `SUCCESS` if text is quality-validated, otherwise `PENDING`.
+      - `"errors"` (optional): A tuple of `GraphError` if extraction failed.
   """
 
   rprint(
@@ -95,13 +101,14 @@ def load_with_pymupdf4llm(
 
 
 def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "update_parent_state"]:
-  """Determines whether to proceed or to OCR.
+  """Decides whether to continue to the main graph or fallback to OCR.
 
   Args:
-    state: The current state of the PDF loader graph.
+    state: The current state of the subgraph.
 
   Returns:
-    Literal["load_with_rapidocr", "update_parent_state"]: The name of the next node (`"load_with_rapidocr"` or `"update_parent_state"`).
+    Literal["load_with_rapidocr", "update_parent_state"]: The next node to execute
+    based on the current conversion status.
   """
 
   return "load_with_rapidocr" if state.status != ConversionStatus.SUCCESS else "update_parent_state"
@@ -110,13 +117,19 @@ def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "updat
 def load_with_rapidocr(
   state: PDF2DocState,
 ) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
-  """Loads PDF using RapidOCR fallback.
+  """Extracts document text using `RapidOCR` as an image-to-text fallback.
+
+  Converts PDF pages to images and performs OCR.
+  Then, it validates the results against quality keywords.
 
   Args:
-    state: The current state containing the file metadata and initial document.
+    state: The current state containing file metadata and previous documents.
 
   Returns:
-    A dictionary with the OCRed document and conversion status.
+    A dictionary containing:
+      - `"document"`: The OCRed LangChain `Document`.
+      - `"status"`: `SUCCESS` if quality-validated, otherwise `PENDING`.
+      - `"errors"` (optional): A tuple of `GraphError` if OCR failed.
   """
 
   rprint(
@@ -131,7 +144,7 @@ def load_with_rapidocr(
     extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore
     extracted_txt = clean_text(extraction_output)
 
-    metadata = (
+    metadata: dict = (
       state.document.metadata
       if state.document
       else {"path": file_path, "title": state.file_metadata.name}
@@ -165,16 +178,15 @@ def load_with_rapidocr(
 
 
 def update_parent_state(state: PDF2DocState) -> Command:
-  """Updates the parent state with the results.
+  """Propagates the subgraph results back to the parent graph.
 
-  Uses `Command.PARENT` to ensure the fan-out/fan-in in the main graph
-  works correctly by updating the common lists.
+  Uses `Command.PARENT` to update state's keys (`loaded_docs`, `unloaded_docs`, and `errors`) ensuring correct fan-in behavior in the main graph.
 
   Args:
-    state: The current state of the PDF loader graph.
+    state: The processed state of the PDF loader subgraph.
 
   Returns:
-    Command: A `Command` object to update the parent state.
+    Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
   doc_destination: Literal["loaded_docs", "unloaded_docs"] = (
     "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"
@@ -189,7 +201,14 @@ def update_parent_state(state: PDF2DocState) -> Command:
 
 
 def build_pdf2doc_loader(checkpointer: Checkpointer = None) -> CompiledStateGraph:
-  """Constructs and compiles the state graph for PDF loading."""
+  """Constructs and compiles the `StateGraph` for sequential PDF processing.
+
+  Args:
+    checkpointer: Optional persistence for the subgraph state. Defaults to `None`.
+
+  Returns:
+    The compiled subgraph instance (`CompiledStateGraph`) ready for execution.
+  """
   graph: StateGraph[PDF2DocState] = StateGraph(PDF2DocState)
 
   # Nodes

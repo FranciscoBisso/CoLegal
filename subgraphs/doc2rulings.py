@@ -32,13 +32,16 @@ EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolutio
 def parse_ruling(
   state: Doc2RulingsState,
 ) -> Command | dict[Literal["parsed_document"], DespachoJudicialBase]:
-  """Parses the court ruling to extract metadata and body content.
+  """Parses a court document to extract its metadata and body content.
+
+  Uses a structured LLM to map the raw text into a `DespachoJudicialBase` instance.
+  If parsing fails, it redirects to the `update_parent_state` node with an error.
 
   Args:
-    `state`: Current subgraph state containing the document text.
+    state: The current subgraph state containing the raw document text.
 
   Returns:
-    Updates state's key: `parsed_document` with the parsed document; or `errors` and redirects to node `update_parent_state`.
+    A dictionary updating `parsed_document` or a `Command` to skip to errors.
   """
 
   rprint(f"[bold orange1]📄 Parsing:[/] [bold grey82]{state.document.metadata['title']}[/]")
@@ -72,10 +75,16 @@ def parse_ruling(
 def extract_court_resolutions(
   state: Doc2RulingsState,
 ) -> Command | dict[Literal["extracted_rulings"], ResolucionesJudicialesExtraidas]:
-  """Identifies and extracts individual resolutions from the ruling text.
+  """Identifies and extracts individual resolutions from the parsed document body.
+
+  Uses a specialized prompt and a structured LLM to isolate specific judicial decisions within the text.
+  If the prerequisite `parsed_document` is missing or extraction fails, it redirects to the `update_parent_state` node.
 
   Args:
-    state: Current subgraph state.
+    state: The current subgraph state containing the parsed document metadata and body.
+
+  Returns:
+    A dictionary updating `extracted_rulings` or a `Command` to handle errors.
   """
 
   rprint(f"[bold sea_green1]📄 Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
@@ -135,11 +144,18 @@ def extract_court_resolutions(
     )
 
 
-def review_court_resolutions_extraction(state: Doc2RulingsState):
-  """Reviews the extracted court resolutions and updates them if needed.
+def review_court_resolutions_extraction(
+  state: Doc2RulingsState,
+) -> dict[Literal["extracted_rulings"], DespachoJudicialBase] | Command:
+  """Reviews and refines the LLM-extracted court resolutions for quality.
+
+  Provides a double-check mechanism to ensure that the isolated resolutions are complete and correctly formatted according to legal standards.
 
   Args:
-    state: Current subgraph state.
+    state: The current subgraph state containing the `extracted_rulings` list.
+
+  Returns:
+    A dictionary updating `extracted_rulings` or a `Command` to handle errors.
   """
   if not state.extracted_rulings:
     return Command(
@@ -179,7 +195,7 @@ def review_court_resolutions_extraction(state: Doc2RulingsState):
         },
       )
 
-    return {"court_resolutions": output}
+    return {"extracted_rulings": output}
 
   except Exception as e:
     return Command(
@@ -196,10 +212,13 @@ def review_court_resolutions_extraction(state: Doc2RulingsState):
 
 
 def classify_resolution_nature(state: Doc2RulingsState):
-  """Classifies the legal nature of the extracted court resolutions.
+  """Analyzes and categorizes the legal nature of each extracted resolution.
+
+  Determines if a resolution is procedural, substantive, or administrative,
+  adding an extra layer of semantic classification for the RAG system.
 
   Args:
-    state: Current subgraph state.
+    state: The current subgraph state containing the processed resolutions.
   """
   pass
 
@@ -207,15 +226,18 @@ def classify_resolution_nature(state: Doc2RulingsState):
 def update_parent_state(
   state: Doc2RulingsState,
 ) -> dict[Literal["court_orders", "errors"], list[DespachoJudicialProcesado] | tuple[GraphError]]:
-  """Updates the parent graph state with the parsed ruling results.
+  """Propagates the processed ruling results back to the parent graph.
 
-  Ensures the fan-out/fan-in in the main graph works correctly by updating the common lists.
+  Consolidates the parsed metadata and the extracted resolutions into a
+  `DespachoJudicialProcesado` object.
+  Then, updates the parent's `court_orders` list.
+  Finally, it handles the fanned-in propagation of errors if they occurred.
 
   Args:
-    state: Current subgraph state with processed findings.
+    state: The final state of the document processing subgraph.
 
   Returns:
-    Command: A `Command` object to update the parent state.
+    Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
 
   if not state.extracted_rulings:
@@ -230,6 +252,7 @@ def update_parent_state(
         )
       },
     )
+
   if not state.parsed_document:
     return Command(
       graph=Command.PARENT,
@@ -252,13 +275,13 @@ def update_parent_state(
 
 
 def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateGraph:
-  """Constructs and compiles the state graph for court ruling parsing.
+  """Constructs and compiles the `StateGraph` for court ruling parsing.
 
   Args:
-    checkpointer: Optional persistence layer for the graph state.
+    checkpointer: Optional persistence layer for the graph state. Defaults to `None`.
 
   Returns:
-    A compiled LangGraph instance ready for execution.
+    The compiled subgraph instance (`CompiledStateGraph`) ready for execution.
   """
   graph: StateGraph[Doc2RulingsState] = StateGraph(Doc2RulingsState)
 

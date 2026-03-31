@@ -29,13 +29,16 @@ doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=MemorySave
 
 
 def send_to_pdf2doc(state: GraphState) -> list[Send] | Command:
-  """Parallelizes the conversion of PDF files to documents based on the number of PDF files.
+  """Orchestrates parallel PDF processing by triggering the `pdf2doc` subgraph for each file.
+
+  Scans the directory for PDF files. Then, uses the `Send` mechanism to initiate independent, concurrent processing threads.
+  If no files are found or an error occurs, it redirects to the end of the graph.
 
   Args:
-    state: The current state of the graph.
+    state: The current master graph state containing the directory path.
 
   Returns:
-    list[Send]: A list of `Send` objects to be sent to the pdf2doc subgraph.
+    A list of `Send` objects targeting the `pdf2doc` node, or a `Command` for errors (`GraphError`).
   """
   try:
     files: list[FileMetadata] = find_files(state.dir_path)[2:5]
@@ -49,28 +52,30 @@ def send_to_pdf2doc(state: GraphState) -> list[Send] | Command:
 
 
 def sync_state(state: GraphState) -> dict[Never, Never]:
-  """Synchronization barrier to consolidate parallel processing results.
+  """Serves as a synchronization barrier for parallel processing nodes.
 
-  When executed, it ensures that all nodes being executed in parallel have finished updating
-  the main graph state.
+  Ensures that all concurrent branches initiated by a previous fan-out (like `send_to_pdf2doc`) have completed their updates to the main state before the graph proceeds.
 
   Args:
-    state: The current state of the graph.
+    state: The current master graph state.
 
   Returns:
-    dict[Never, Never]: An empty dictionary to signal no state updates.
+    An empty dictionary signaling no additional state updates are required.
   """
   return {}
 
 
 def send_to_doc2ruling_parser(state: GraphState) -> list[Send] | Command:
-  """Parallelizes the parsing of court notifications based on the number of documents.
+  """Triggers parallel extraction of court rulings from loaded documents.
+
+  Uses the `Send` mechanism to process each previously loaded document through the `doc2ruling` subgraph.
+  If no documents were successfully loaded, it terminates the graph with an error.
 
   Args:
-    state: The current state of the graph.
+    state: The current master graph state containing processed documents.
 
   Returns:
-    list[Send]: A list of `Send` objects to be sent to the doc2ruling subgraph.
+    A list of `Send` objects targeting the `doc2ruling` node, or a `Command` for errors (`GraphError`).
   """
   if not state.loaded_docs:
     return Command(
@@ -90,17 +95,18 @@ def send_to_doc2ruling_parser(state: GraphState) -> list[Send] | Command:
 
 # COMPILE GRAPH
 def build_graph(checkpointer: Checkpointer = None) -> CompiledStateGraph:
-  """Constructs and compiles the state graph for parsing and managing court rulings.
+  """Constructs and compiles the master `StateGraph` for the notification system.
+
+  Coordinates the end-to-end workflow:
+    - PDF-to-Markdown conversion
+    - Markdown-to-Rulings extraction
+  both using parallelized fan-out strategies.
 
   Args:
-    checkpointer (Checkpointer): A checkpoint saver object or flag.
-      - If provided, this `Checkpointer` serves as a fully versioned "short-term memory" for the graph,
-        allowing it to be paused, resumed, and replayed from any point.
-      - If `None`, it may inherit the parent graph's checkpointer when used as a subgraph.
-      - If `False`, it will not use or inherit any checkpointer.
+    checkpointer: Optional versioned memory for the graph persistence. Defaults to `None`.
 
   Returns:
-    The compiled graph (`CompiledStateGraph`) ready for execution.
+    The compiled master graph (`CompiledStateGraph`) ready for execution.
   """
 
   graph: StateGraph = StateGraph(GraphState)
