@@ -19,7 +19,7 @@ class FileMetadata(BaseModel):
   path: Path = Field(description="The complete path to the file.")
 
 
-class GraphErrors(NamedTuple):
+class GraphError(NamedTuple):
   """Represents the errors encountered during graph execution.
 
   Attributes:

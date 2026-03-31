@@ -1,4 +1,4 @@
-"""Subgraph for parsing court rulings.
+"""Subgraph for parsing court extracted_rulings.
 
 This module contains the logic for processing individual court documents,
 extracting relevant legal resolutions, and classifying their nature.
@@ -13,30 +13,46 @@ from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Checkpointer, Command
+from rich.markdown import Markdown
 
-from schemas.common import GraphErrors
-from schemas.doc2rulings import DespachoJudicialBase, Doc2RulingsState
+from schemas.doc2rulings import (
+  DespachoJudicialBase,
+  DespachoJudicialProcesado,
+  Doc2RulingsState,
+  ResolucionesJudicialesExtraidas,
+)
+from schemas.shared import GraphError
 from utils.helpers import CWD, load_md_file, select_llm
+from utils.rich import rprint
 
 prompts: Path = CWD / "prompts"
+EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolution.md")
 
 
-def parse_ruling(state: Doc2RulingsState) -> Command[str] | dict[str, DespachoJudicialBase]:
+def parse_ruling(
+  state: Doc2RulingsState,
+) -> Command | dict[Literal["parsed_document"], DespachoJudicialBase]:
   """Parses the court ruling to extract metadata and body content.
 
   Args:
-    state: Current subgraph state containing the document text.
+    `state`: Current subgraph state containing the document text.
+
+  Returns:
+    Updates state's key: `parsed_document` with the parsed document; or `errors` and redirects to node `update_parent_state`.
   """
+
+  rprint(f"[bold orange1]📄 Parsing:[/] [bold grey82]{state.document.metadata['title']}[/]")
+
   try:
     st_llm: Runnable = select_llm("gmn25flash").with_structured_output(DespachoJudicialBase)
-    output = st_llm.invoke(state.document.page_content)
+    st_output = st_llm.invoke(state.document.page_content)
 
-    if not isinstance(output, DespachoJudicialBase):
+    if not isinstance(st_output, DespachoJudicialBase):
       return Command(
         goto="update_parent_state",
         update={
           "errors": (
-            GraphErrors(
+            GraphError(
               node="parse_ruling",
               error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
             ),
@@ -44,65 +60,73 @@ def parse_ruling(state: Doc2RulingsState) -> Command[str] | dict[str, DespachoJu
         },
       )
 
-    return {"parsed_court_rulings": output}
+    return {"parsed_document": st_output}
 
   except Exception as e:
     return Command(
       goto="update_parent_state",
-      update={"errors": (GraphErrors(node="parse_ruling", error_msg=f"❌ Exception: {e}"),)},
+      update={"errors": (GraphError(node="parse_ruling", error_msg=f"❌ Exception: {e}"),)},
     )
 
 
-def extract_court_resolutions(state: Doc2RulingsState):
+def extract_court_resolutions(
+  state: Doc2RulingsState,
+) -> Command | dict[Literal["extracted_rulings"], ResolucionesJudicialesExtraidas]:
   """Identifies and extracts individual resolutions from the ruling text.
 
   Args:
     state: Current subgraph state.
   """
-  if not state.parsed_court_rulings:
+
+  rprint(f"[bold sea_green1]📄 Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
+
+  if not state.parsed_document:
     return Command(
       goto="update_parent_state",
       update={
         "errors": (
-          GraphErrors(
+          GraphError(
             node="extract_court_resolutions",
-            error_msg="❌ ❌ AttributeError: `state.parsed_court_rulings` not found.",
+            error_msg="❌ AttributeError: `state.parsed_document` not found.",
           ),
         )
       },
     )
 
   try:
-    md_path: Path = prompts / "extract_court_resolution.md"
     prompt: list[AnyMessage] = [
-      SystemMessage(content=load_md_file(md_path)),
-      HumanMessage(content=state.parsed_court_rulings.cuerpo),
+      SystemMessage(
+        EXTRACT_COURT_RESOLUTIONS.format(output_schema="ResolucionesJudicialesExtraidas")
+      ),
+      HumanMessage(f"\n\n---\n\n{state.parsed_document.cuerpo}\n\n---"),
     ]
 
-    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(DespachoJudicialBase)
-    output = st_llm.invoke(prompt)
+    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
+      ResolucionesJudicialesExtraidas
+    )
+    st_output = st_llm.invoke(prompt)
 
-    if not isinstance(output, DespachoJudicialBase):
+    if not isinstance(st_output, ResolucionesJudicialesExtraidas):
       return Command(
         goto="update_parent_state",
         update={
           "errors": (
-            GraphErrors(
+            GraphError(
               node="extract_court_resolutions",
-              error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
+              error_msg="❌ TypeError: LLM output is not an instance of `ResolucionesJudicialesExtraidas`",
             ),
           )
         },
       )
 
-    return {"court_resolutions": output}
+    return {"extracted_rulings": st_output.listado}
 
   except Exception as e:
     return Command(
       goto="update_parent_state",
       update={
         "errors": (
-          GraphErrors(
+          GraphError(
             node="extract_court_resolutions",
             error_msg=f"❌ Exception: {e}",
           ),
@@ -117,14 +141,14 @@ def review_court_resolutions_extraction(state: Doc2RulingsState):
   Args:
     state: Current subgraph state.
   """
-  if not state.court_resolutions:
+  if not state.extracted_rulings:
     return Command(
       goto="update_parent_state",
       update={
         "errors": (
-          GraphErrors(
+          GraphError(
             node="review_court_resolutions_extraction",
-            error_msg="❌ AttributeError: `state.court_resolutions` not found.",
+            error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
           ),
         )
       },
@@ -134,9 +158,11 @@ def review_court_resolutions_extraction(state: Doc2RulingsState):
     md_path: Path = prompts / "review_extraction.md"
     prompt: list[AnyMessage] = [
       SystemMessage(content=load_md_file(md_path)),
-      HumanMessage(content=state.court_resolutions.cuerpo),
+      HumanMessage(content="\n\n".join(state.extracted_rulings)),
     ]
-    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(DespachoJudicialBase)
+    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
+      ResolucionesJudicialesExtraidas
+    )
 
     output = st_llm.invoke(prompt)
 
@@ -145,7 +171,7 @@ def review_court_resolutions_extraction(state: Doc2RulingsState):
         goto="update_parent_state",
         update={
           "errors": (
-            GraphErrors(
+            GraphError(
               node="review_court_resolutions_extraction",
               error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
             ),
@@ -160,7 +186,7 @@ def review_court_resolutions_extraction(state: Doc2RulingsState):
       goto="update_parent_state",
       update={
         "errors": (
-          GraphErrors(
+          GraphError(
             node="review_court_resolutions_extraction",
             error_msg=f"❌ Exception: {e}",
           ),
@@ -178,7 +204,9 @@ def classify_resolution_nature(state: Doc2RulingsState):
   pass
 
 
-def update_parent_state(state: Doc2RulingsState) -> Command:
+def update_parent_state(
+  state: Doc2RulingsState,
+) -> dict[Literal["court_orders", "errors"], list[DespachoJudicialProcesado] | tuple[GraphError]]:
   """Updates the parent graph state with the parsed ruling results.
 
   Ensures the fan-out/fan-in in the main graph works correctly by updating the common lists.
@@ -187,11 +215,40 @@ def update_parent_state(state: Doc2RulingsState) -> Command:
     state: Current subgraph state with processed findings.
 
   Returns:
-    A `Command` object targeting the parent graph with state updates.
+    Command: A `Command` object to update the parent state.
   """
-  update_key: Literal["court_rulings"] = "court_rulings"
 
-  return Command(update={update_key: [state.parsed_court_rulings]}, graph=Command.PARENT)
+  if not state.extracted_rulings:
+    return Command(
+      graph=Command.PARENT,
+      update={
+        "errors": (
+          GraphError(
+            node="update_parent_state",
+            error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
+          ),
+        )
+      },
+    )
+  if not state.parsed_document:
+    return Command(
+      graph=Command.PARENT,
+      update={
+        "errors": (
+          GraphError(
+            node="update_parent_state",
+            error_msg="❌ AttributeError: `state.parsed_document` not found.",
+          ),
+        )
+      },
+    )
+
+  final_result: DespachoJudicialProcesado = DespachoJudicialProcesado(
+    **state.parsed_document.model_dump(),
+    resoluciones_extraidas=state.extracted_rulings,
+  )
+
+  return Command(graph=Command.PARENT, update={"court_orders": [final_result]})
 
 
 def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateGraph:
@@ -215,10 +272,16 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
   # Edges
   graph.add_edge(START, "parse_ruling")
   graph.add_edge("parse_ruling", "extract_court_resolutions")
-  graph.add_edge("extract_court_resolutions", "review_court_resolutions_extraction")
-  graph.add_edge("review_court_resolutions_extraction", "classify_resolution_nature")
-  graph.add_edge("classify_resolution_nature", "update_parent_state")
+  # graph.add_edge("extract_court_resolutions", "review_court_resolutions_extraction")
+  # graph.add_edge("review_court_resolutions_extraction", "classify_resolution_nature")
+  # graph.add_edge("classify_resolution_nature", "update_parent_state")
+  # graph.add_edge("update_parent_state", END)
+  graph.add_edge("extract_court_resolutions", "update_parent_state")
   graph.add_edge("update_parent_state", END)
 
   # Compile
   return graph.compile(checkpointer=checkpointer)
+
+
+if __name__ == "__main__":
+  rprint(Markdown(EXTRACT_COURT_RESOLUTIONS))

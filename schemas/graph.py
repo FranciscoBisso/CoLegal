@@ -11,8 +11,8 @@ from typing import Annotated
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from schemas.common import GraphErrors, merge_lists, merge_tuples
-from schemas.doc2rulings import DespachoJudicialBase
+from schemas.doc2rulings import DespachoJudicialProcesado
+from schemas.shared import GraphError, merge_lists, merge_tuples
 
 
 # STATES
@@ -20,20 +20,20 @@ class GraphState(BaseModel):
   """Represents the overall state of the graph.
 
   Attributes:
-    court_rulings (Annotated[list[DespachoJudicialBase], merge_lists]): List of court processed rulings.
+    court_orders (Annotated[list[DespachoJudicialProcesado] | None, merge_lists]): List of processed court orders (despachos judiciales).
     dir_path (pathlib.Path | str): The directory path containing the PDF files to be processed.
-    errors (Annotated[tuple[GraphErrors], merge_tuples]): The errors encountered during graph execution.
+    errors (Annotated[tuple[GraphError], merge_tuples]): The errors encountered during graph execution.
     loaded_docs (Annotated[list[Document], merge_lists]): List of documents that have been successfully loaded (transformed into text/markdown).
     unloaded_docs (Annotated[list[Document], merge_lists]): List of documents that have not been successfully loaded (transformed into text/markdown).
   """
 
-  court_rulings: Annotated[list[DespachoJudicialBase] | None, merge_lists] = Field(
-    default=None, description="The list of court processed rulings."
-  )
-  errors: Annotated[tuple[GraphErrors, ...] | None, merge_tuples] = Field(
-    default=None, description="The collection of errors encountered during graph execution."
+  court_orders: Annotated[list[DespachoJudicialProcesado] | None, merge_lists] = Field(
+    default=None, description="The list of processed court orders (despachos judiciales)."
   )
   dir_path: Path | str = Field(description="The path to the directory containing the PDF files.")
+  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(
+    default=None, description="The collection of errors encountered during graph execution."
+  )
   loaded_docs: Annotated[list[Document] | None, merge_lists] = Field(
     default=None, description="The list of documents that were loaded successfully."
   )

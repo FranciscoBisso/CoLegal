@@ -8,7 +8,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from rich.progress import track
 
-from schemas.common import FileMetadata
+from schemas.shared import FileMetadata
 
 type LLM = Literal[
   "gcomp",

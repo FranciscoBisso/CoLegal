@@ -19,8 +19,8 @@ from pdf2image import convert_from_path
 from PIL.Image import Image
 from pymupdf4llm import to_markdown
 
-from schemas.common import GraphErrors
 from schemas.pdf2doc import ConversionStatus, PDF2DocState
+from schemas.shared import GraphError
 from utils.helpers import clean_text, validate_content
 from utils.rich import rprint
 
@@ -29,9 +29,7 @@ VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 
 def load_with_pymupdf4llm(
   state: PDF2DocState,
-) -> dict[
-  Literal["document", "errors", "status"], Document | tuple[GraphErrors] | ConversionStatus
-]:
+) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Loads PDF using PyMuPDF4LLM with fallback detection.
 
   Args:
@@ -40,8 +38,9 @@ def load_with_pymupdf4llm(
   Returns:
     A dictionary with the loaded document and conversion status.
   """
+
   rprint(
-    f"[bold blue]📄 Processing with[/] [bold orange1]PyMuPDF4LLM[/]\t\t{state.file_metadata.name}"
+    f"[bold blue]📄 Processing with[/] [bold orange1]PyMuPDF4LLM[/]\t[bold grey82]{state.file_metadata.name}[/]"
   )
 
   try:
@@ -66,7 +65,7 @@ def load_with_pymupdf4llm(
         case _:
           extracted_txt: str = str(result)
 
-      doc: Document = Document(page_content=extracted_txt, metadata=metadata)
+      doc: Document = Document(metadata=metadata, page_content=extracted_txt)
 
       return (
         {"document": doc, "status": ConversionStatus.SUCCESS}
@@ -74,7 +73,7 @@ def load_with_pymupdf4llm(
         else {
           "document": doc,
           "errors": (
-            GraphErrors(
+            GraphError(
               node="load_with_pymupdf4llm",
               error_msg=f"❌ PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
             ),
@@ -87,7 +86,7 @@ def load_with_pymupdf4llm(
     return {
       "status": ConversionStatus.PENDING,
       "errors": (
-        GraphErrors(
+        GraphError(
           node="load_with_pymupdf4llm",
           error_msg=f"❌ PyMuPDF4LLM Error ({state.file_metadata.name}): {e}",
         ),
@@ -110,9 +109,7 @@ def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "updat
 
 def load_with_rapidocr(
   state: PDF2DocState,
-) -> dict[
-  Literal["document", "errors", "status"], Document | tuple[GraphErrors] | ConversionStatus
-]:
+) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Loads PDF using RapidOCR fallback.
 
   Args:
@@ -121,13 +118,14 @@ def load_with_rapidocr(
   Returns:
     A dictionary with the OCRed document and conversion status.
   """
+
   rprint(
-    f"[bold blue]📄 Processing with[/] [bold light_coral]RapidOCR[/]\t\t{state.file_metadata.name}"
+    f"[bold blue]📄 Processing with[/] [bold light_coral]RapidOCR[/]\t[bold grey82]{state.file_metadata.name}[/]"
   )
   try:
-    path = str(state.file_metadata.path)
+    file_path = str(state.file_metadata.path)
     # Convert PDF pages to images
-    pages2images: list[Image] = convert_from_path(path, fmt="png", dpi=200)
+    pages2images: list[Image] = convert_from_path(file_path, fmt="png", dpi=200)
 
     # Perform OCR
     extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore
@@ -136,9 +134,9 @@ def load_with_rapidocr(
     metadata = (
       state.document.metadata
       if state.document
-      else {"path": path, "name": state.file_metadata.name}
+      else {"path": file_path, "title": state.file_metadata.name}
     )
-    doc = Document(page_content=extracted_txt, metadata=metadata)
+    doc = Document(metadata=metadata, page_content=extracted_txt)
 
     if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
       return {"document": doc, "status": ConversionStatus.SUCCESS}
@@ -146,7 +144,7 @@ def load_with_rapidocr(
     return {
       "document": doc,
       "errors": (
-        GraphErrors(
+        GraphError(
           node="load_with_rapidocr",
           error_msg=f"❌ RapidOCR failed to extract quality text for: `{state.file_metadata.name}`",
         ),
@@ -158,7 +156,7 @@ def load_with_rapidocr(
     return {
       "status": ConversionStatus.PENDING,
       "errors": (
-        GraphErrors(
+        GraphError(
           node="load_with_rapidocr",
           error_msg=f"❌ RapidOCR Error ({state.file_metadata.name}): {e}",
         ),
@@ -169,8 +167,14 @@ def load_with_rapidocr(
 def update_parent_state(state: PDF2DocState) -> Command:
   """Updates the parent state with the results.
 
-  Uses Command.PARENT to ensure the fan-out/fan-in in the main graph
+  Uses `Command.PARENT` to ensure the fan-out/fan-in in the main graph
   works correctly by updating the common lists.
+
+  Args:
+    state: The current state of the PDF loader graph.
+
+  Returns:
+    Command: A `Command` object to update the parent state.
   """
   doc_destination: Literal["loaded_docs", "unloaded_docs"] = (
     "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"

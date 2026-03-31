@@ -10,7 +10,7 @@ from typing import Annotated
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from schemas.common import GraphErrors, merge_tuples
+from schemas.shared import GraphError, merge_tuples
 
 
 # SCHEMAS
@@ -64,26 +64,53 @@ class DespachoJudicialBase(MetadatosDespachoJudicial):
   )
 
 
+class ResolucionesJudicialesExtraidas(BaseModel):
+  """Colección de resoluciones judiciales extraídas del cuerpo de un despacho judicial.
+
+  Attributes:
+    listado (list[str]): Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial.
+  """
+
+  listado: list[str] = Field(
+    description="Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial."
+  )
+
+
+class DespachoJudicialProcesado(DespachoJudicialBase):
+  """Representación integral de un despacho judicial con sus resoluciones extraídas.
+
+  Attributes:
+    resoluciones_extraidas (list[str]): Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial.
+  """
+
+  resoluciones_extraidas: list[str] = Field(
+    description="Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial."
+  )
+
+
 # STATES
 class Doc2RulingsState(BaseModel):
   """Represents the internal state for the court ruling subgraph.
 
   Attributes:
-    court_resolutions (EstructuraDespachoJudicial | None): The extracted court resolutions. Default is `None`.
     document (Document): Source document containing the text to be processed.
-    errors (Annotated[tuple[GraphErrors, ...], operator.add]): The errors encountered during graph execution.
-    parsed_court_rulings (EstructuraDespachoJudicial | None): The resulting structured extraction of court rulings. Default is `None`.
+    errors (Annotated[tuple[GraphError, ...], merge_tuples]): The errors encountered during graph execution. Default value is `None`.
+    extracted_rulings (list[str] | None): A list of extracted court rulings from the document. Default value is `None`.
+    parsed_document (DespachoJudicialBase | None): The document parsed into its constituent parts: metadata & body. Default value is `None`.
   """
 
-  court_resolutions: DespachoJudicialBase | None = Field(
-    default=None, description="The extracted court resolutions. Default value is `None`."
-  )
   document: Document = Field(
     description="The document that contains the text of the court rulings."
   )
-  errors: Annotated[tuple[GraphErrors, ...] | None, merge_tuples] = Field(
-    default=None, description="The collection of errors encountered during graph execution."
+  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(
+    default=None,
+    description="The collection of errors encountered during graph execution. Default value is `None`.",
   )
-  parsed_court_rulings: DespachoJudicialBase | None = Field(
-    default=None, description="The parsed court rulings. Default value is `None`."
+  extracted_rulings: list[str] | None = Field(
+    default=None,
+    description="A list of extracted court rulings from the document. Default value is `None`.",
+  )
+  parsed_document: DespachoJudicialBase | None = Field(
+    default=None,
+    description="The document parsed into its constituent parts: metadata & body. Default value is `None`.",
   )

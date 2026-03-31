@@ -6,7 +6,7 @@ from typing import Annotated
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from schemas.common import GraphErrors, merge_tuples
+from schemas.shared import GraphError, merge_tuples
 from utils.helpers import FileMetadata
 
 
@@ -20,15 +20,17 @@ class ConversionStatus(str, Enum):
 class PDF2DocState(BaseModel):
   """Represents the state for subgraph.
 
+  This subgraph is responsible for loading PDF files and converting them into langchain `Document` objects.
+
   Attributes:
     document (Document | None): The loaded document.
-    errors (Annotated[tuple[GraphErrors], merge_tuples]): The collection of errors encountered during graph execution.
+    errors (Annotated[tuple[GraphError], merge_tuples]): The collection of errors encountered during graph execution.
     file_metadata (FileMetadata): The file's metadata: name and path.
     status (ConversionStatus): The conversion's status: PENDING or SUCCESS.
   """
 
   document: Document | None = Field(default=None, description="The loaded document.")
-  errors: Annotated[tuple[GraphErrors, ...] | None, merge_tuples] = Field(
+  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(
     default=None, description="The collection of errors encountered during graph execution."
   )
   file_metadata: FileMetadata = Field(description="The file's metadata.")
