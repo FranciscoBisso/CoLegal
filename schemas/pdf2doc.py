@@ -1,4 +1,7 @@
-"""State definitions for the PDF loader workflow."""
+"""Schema definitions for the PDF-to-Document conversion workflow.
+
+Contains the Pydantic models and Enums that define the state and status of the PDF loading subgraph.
+"""
 
 from enum import Enum
 from typing import Annotated
@@ -12,21 +15,28 @@ from utils.helpers import FileMetadata
 
 # ENUMS
 class ConversionStatus(str, Enum):
+  """Tracks the state of a document's conversion from PDF to Markdown.
+
+  Attributes:
+    PENDING: Extraction is incomplete or quality validation failed (requires OCR).
+    SUCCESS: Document text was successfully extracted and validated.
+  """
+
   PENDING = "pending"
   SUCCESS = "success"
 
 
 # STATES
 class PDF2DocState(BaseModel):
-  """Represents the state for subgraph.
+  """Definition of the local state for the `pdf2doc` subgraph.
 
-  This subgraph is responsible for loading PDF files and converting them into langchain `Document` objects.
+  This schema manages the lifecycle of a single PDF file as it moves through the extraction and validation nodes.
 
   Attributes:
-    document (Document | None): The loaded document.
-    errors (Annotated[tuple[GraphError], merge_tuples]): The collection of errors encountered during graph execution.
-    file_metadata (FileMetadata): The file's metadata: name and path.
-    status (ConversionStatus): The conversion's status: PENDING or SUCCESS.
+    document (`Document | None`): The langChain document object containing the extracted text.
+    errors (`tuple[GraphError, ...] | None`): A tuple of errors managed via the `merge_tuples` reducer.
+    file_metadata (`FileMetadata`): Information about the source file (name, path).
+    status (`ConversionStatus`): The current conversion status: PENDING or SUCCESS.
   """
 
   document: Document | None = Field(default=None, description="The loaded document.")

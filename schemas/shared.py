@@ -1,4 +1,4 @@
-"""Common schemas used by graphs' states."""
+"""Common schemas and state's reducers shared across multiple graphs."""
 
 from pathlib import Path
 from typing import NamedTuple
@@ -8,11 +8,11 @@ from pydantic import BaseModel, Field
 
 # SCHEMAS
 class FileMetadata(BaseModel):
-  """Represents metadata for a file.
+  """Technical metadata representing a file in the local filesystem.
 
   Attributes:
-    name (str): The name of the file.
-    path (pathlib.Path): The absolute path to the file.
+    name (`str`): The name of the file.
+    path (`pathlib.Path`): The absolute path to the file.
   """
 
   name: str = Field(description="The name of the file.")
@@ -20,11 +20,11 @@ class FileMetadata(BaseModel):
 
 
 class GraphError(NamedTuple):
-  """Represents the errors encountered during graph execution.
+  """Standardized error structure for graph and node failures.
 
   Attributes:
-    node (str): The node where the error occurred.
-    error_msg (str): The error message.
+    node (`str`): The name of the node where the failure was caught.
+    error_msg (`str`): A descriptive message or traceback of the error.
   """
 
   node: str
@@ -33,16 +33,17 @@ class GraphError(NamedTuple):
 
 # REDUCERS
 def merge_lists(existing: list | None, new: list | None) -> list:
-  """Reduces the existing list by merging it with a new list.
+  """State reducer that merges two lists, filtering out `None` values.
 
-  Filters out None values to ensure the state remains a clean list.
+  Ensures that the graph state remains clean by consolidating parallel updates
+  into a single contiguous list.
 
   Args:
-    existing: The current list in the state.
-    new: New document(s) to add, or None.
+    existing (`list | None`): The current list in the graph state.
+    new (`list | None`): The new data (list or single item) to be merged.
 
   Returns:
-    list: A new list containing all non-None documents.
+    A new list containing all consolidated non-None elements.
   """
   if existing is None:
     existing = []
@@ -59,16 +60,17 @@ def merge_lists(existing: list | None, new: list | None) -> list:
 
 
 def merge_tuples(existing: tuple | None, new: tuple | None) -> tuple:
-  """Reduces the existing tuple by merging it with a new tuple.
+  """State reducer that merges two tuples, filtering out `None` values.
 
-  Filters out None values to ensure the state remains a clean list.
+  Used primarily for error collection, ensuring that multiple node failures
+  are captured in a single immutable sequence.
 
   Args:
-    existing: The current tuple in the state.
-    new: New tuple(s) to add, or None.
+    existing (`tuple | None`): The current tuple in the graph state.
+    new (`tuple | None`): The new data (tuple or single item) to be merged.
 
   Returns:
-    tuple: A new tuple containing all non-None items.
+    A new tuple containing all consolidated non-None elements.
   """
   if existing is None:
     existing = tuple()

@@ -1,7 +1,6 @@
 """Data schemas and states for court ruling processing.
 
-This module defines the Pydantic structures used for structured information
-extraction and state management within the notification analysis subgraph.
+This module defines the Pydantic structures used for structured information extraction and state management within the notification analysis subgraph.
 """
 
 import datetime
@@ -17,8 +16,7 @@ from schemas.shared import GraphError, merge_tuples
 class MetadatosDespachoJudicial(BaseModel):
   """Metadatos identitarios de un despacho judicial.
 
-  Contiene la información estructural y de contexto que permite identificar
-  un expediente y la validez del documento emitido.
+  Consolida la información técnica y de contexto que permite la correcta identificación del expediente y la validez legal del documento.
 
   Attributes:
     caratula (str): Identificación de las partes y el objeto del juicio (ej: "Sánchez c/ López s/ Daños").
@@ -48,13 +46,12 @@ class MetadatosDespachoJudicial(BaseModel):
 
 
 class DespachoJudicialBase(MetadatosDespachoJudicial):
-  """Representación integral de un despacho judicial.
+  """Representación integral de un despacho judicial para extracción estructurada.
 
-  Este modelo se utiliza para realizar una extracción técnica de documentos judiciales.
-  El objetivo es capturar de forma fidedigna tanto la identificación del expediente (metadatos) como la voluntad del juez (cuerpo).
+  Capta la estructura completa del documento, integrando tanto los metadatos del expediente como el cuerpo textual donde reside la voluntad del juez.
 
   Attributes:
-    cuerpo (str): El texto de la notificación que contiene las órdenes, mandatos o decisiones dictadas por el órgano judicial.
+    cuerpo (str): Transcripción literal de las órdenes, mandatos y decisiones del órgano judicial.
   """
 
   cuerpo: str = Field(
@@ -65,38 +62,42 @@ class DespachoJudicialBase(MetadatosDespachoJudicial):
 
 
 class ResolucionesJudicialesExtraidas(BaseModel):
-  """Colección de resoluciones judiciales extraídas del cuerpo de un despacho judicial.
+  """Esquema para la extracción de múltiples resoluciones desde un cuerpo textual.
 
   Attributes:
-    listado (list[str]): Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial.
+    listado (list[str]): Lista de resoluciones judiciales aisladas como cadenas de texto individuales.
   """
 
   listado: list[str] = Field(
-    description="Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial."
+    description="Lista de resoluciones judiciales extraídas del cuerpo de un despacho judicial."
   )
 
 
 class DespachoJudicialProcesado(DespachoJudicialBase):
-  """Representación integral de un despacho judicial con sus resoluciones extraídas.
+  """Modelo consolidado de un despacho judicial tras su análisis completo.
+
+  Representa el fin del procesamiento de un documento, vinculando los metadatos judiciales con sus resoluciones ya identificadas y extraídas.
 
   Attributes:
-    resoluciones_extraidas (list[str]): Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial.
+    resoluciones_extraidas (list[str]): Lista definitiva de las resoluciones detectadas en el despacho judicial.
   """
 
   resoluciones_extraidas: list[str] = Field(
-    description="Listado de resoluciones judiciales extraídas del cuerpo de un despacho judicial."
+    description="Lista definitiva de las resoluciones detectadas en el despacho judicial."
   )
 
 
 # STATES
 class Doc2RulingsState(BaseModel):
-  """Represents the internal state for the court ruling subgraph.
+  """Definition of the internal state for the `doc2rulings` subgraph.
+
+  Manages the document context as it progresses from raw text to structured metadata and finally to isolated judicial resolutions.
 
   Attributes:
-    document (Document): Source document containing the text to be processed.
-    errors (Annotated[tuple[GraphError, ...], merge_tuples]): The errors encountered during graph execution. Default value is `None`.
-    extracted_rulings (list[str] | None): A list of extracted court rulings from the document. Default value is `None`.
-    parsed_document (DespachoJudicialBase | None): The document parsed into its constituent parts: metadata & body. Default value is `None`.
+    document (Document): The source document containing the text to be parsed.
+    errors (tuple[GraphError, ...] | None): A tuple of errors managed via the `merge_tuples` reducer.
+    extracted_rulings (list[str] | None): A list of the latest identified resolution strings.
+    parsed_document (DespachoJudicialBase | None): The judicial finding structured into its core parts (metadata and body).
   """
 
   document: Document = Field(
