@@ -7,6 +7,7 @@ extracting relevant legal resolutions, and classifying their nature.
 from pathlib import Path
 from typing import Literal
 
+from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from langgraph.constants import END, START
@@ -28,6 +29,10 @@ from utils.rich import rprint
 prompts: Path = CWD / "prompts"
 EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolution.md")
 
+load_dotenv()
+parser = select_llm("gpt120")
+extractor = select_llm("llama33")
+
 
 def parse_ruling(
   state: Doc2RulingsState,
@@ -44,26 +49,39 @@ def parse_ruling(
     A dictionary updating `parsed_document` or a `Command` to skip to errors.
   """
 
-  rprint(f"[bold orange1]📄 Parsing:[/] [bold grey82]{state.document.metadata['title']}[/]")
+  if not state.document:
+    return Command(
+      goto="update_parent_state",
+      update={
+        "errors": (
+          GraphError(
+            node="parse_ruling",
+            error_msg="❌ AttributeError: `state.document` not found.",
+          ),
+        )
+      },
+    )
 
   try:
-    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(DespachoJudicialBase)
+    rprint(f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata['title']}[/]")
+
+    st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)
     st_output = st_llm.invoke(state.document.page_content)
 
-    if not isinstance(st_output, DespachoJudicialBase):
-      return Command(
-        goto="update_parent_state",
-        update={
-          "errors": (
-            GraphError(
-              node="parse_ruling",
-              error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
-            ),
-          )
-        },
-      )
+    if isinstance(st_output, DespachoJudicialBase):
+      return {"parsed_document": st_output}
 
-    return {"parsed_document": st_output}
+    return Command(
+      goto="update_parent_state",
+      update={
+        "errors": (
+          GraphError(
+            node="parse_ruling",
+            error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
+          ),
+        )
+      },
+    )
 
   except Exception as e:
     return Command(
@@ -87,8 +105,6 @@ def extract_court_resolutions(
     A dictionary updating `extracted_rulings` or a `Command` to handle errors.
   """
 
-  rprint(f"[bold sea_green1]📄 Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
-
   if not state.parsed_document:
     return Command(
       goto="update_parent_state",
@@ -103,6 +119,7 @@ def extract_court_resolutions(
     )
 
   try:
+    rprint(f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
     prompt: list[AnyMessage] = [
       SystemMessage(
         EXTRACT_COURT_RESOLUTIONS.format(output_schema="ResolucionesJudicialesExtraidas")
@@ -110,25 +127,23 @@ def extract_court_resolutions(
       HumanMessage(f"\n\n---\n\n{state.parsed_document.cuerpo}\n\n---"),
     ]
 
-    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
-      ResolucionesJudicialesExtraidas
-    )
+    st_llm: Runnable = extractor.with_structured_output(ResolucionesJudicialesExtraidas)
     st_output = st_llm.invoke(prompt)
 
-    if not isinstance(st_output, ResolucionesJudicialesExtraidas):
-      return Command(
-        goto="update_parent_state",
-        update={
-          "errors": (
-            GraphError(
-              node="extract_court_resolutions",
-              error_msg="❌ TypeError: LLM output is not an instance of `ResolucionesJudicialesExtraidas`",
-            ),
-          )
-        },
-      )
+    if isinstance(st_output, ResolucionesJudicialesExtraidas):
+      return {"extracted_rulings": st_output.listado}
 
-    return {"extracted_rulings": st_output.listado}
+    return Command(
+      goto="update_parent_state",
+      update={
+        "errors": (
+          GraphError(
+            node="extract_court_resolutions",
+            error_msg="❌ TypeError: LLM output is not an instance of `ResolucionesJudicialesExtraidas`",
+          ),
+        )
+      },
+    )
 
   except Exception as e:
     return Command(
@@ -179,23 +194,22 @@ def review_court_resolutions_extraction(
     st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
       ResolucionesJudicialesExtraidas
     )
-
     output = st_llm.invoke(prompt)
 
-    if not isinstance(output, DespachoJudicialBase):
-      return Command(
-        goto="update_parent_state",
-        update={
-          "errors": (
-            GraphError(
-              node="review_court_resolutions_extraction",
-              error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
-            ),
-          )
-        },
-      )
+    if isinstance(output, DespachoJudicialBase):
+      return {"extracted_rulings": output}
 
-    return {"extracted_rulings": output}
+    return Command(
+      goto="update_parent_state",
+      update={
+        "errors": (
+          GraphError(
+            node="review_court_resolutions_extraction",
+            error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
+          ),
+        )
+      },
+    )
 
   except Exception as e:
     return Command(
@@ -240,19 +254,6 @@ def update_parent_state(
     Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
 
-  if not state.extracted_rulings:
-    return Command(
-      graph=Command.PARENT,
-      update={
-        "errors": (
-          GraphError(
-            node="update_parent_state",
-            error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
-          ),
-        )
-      },
-    )
-
   if not state.parsed_document:
     return Command(
       graph=Command.PARENT,
@@ -261,6 +262,19 @@ def update_parent_state(
           GraphError(
             node="update_parent_state",
             error_msg="❌ AttributeError: `state.parsed_document` not found.",
+          ),
+        )
+      },
+    )
+
+  if not state.extracted_rulings:
+    return Command(
+      graph=Command.PARENT,
+      update={
+        "errors": (
+          GraphError(
+            node="update_parent_state",
+            error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
           ),
         )
       },

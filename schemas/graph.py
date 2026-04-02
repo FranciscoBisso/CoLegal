@@ -29,7 +29,8 @@ class GraphState(BaseModel):
   """
 
   court_orders: Annotated[list[DespachoJudicialProcesado] | None, merge_lists] = Field(
-    default=None, description="List of fully processed judicial resolutions (despachos judiciales)."
+    default=None,
+    description="List of fully processed judicial resolutions (despachos judiciales).",
   )
   dir_path: Path | str = Field(
     description="The filesystem path to the directory containing source PDF files."

@@ -4,11 +4,13 @@ import re
 from pathlib import Path
 from typing import Literal, Union
 
+from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
+from langgraph.types import Command
 from rich.progress import track
 
-from schemas.shared import FileMetadata
+from schemas.shared import FileMetadata, GraphError
 
 type LLM = Literal[
   "gcomp",
@@ -211,3 +213,19 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   if provider == "groq":
     return ChatGroq(model=model_name, temperature=temp)
   return ChatGoogleGenerativeAI(model=model_name, temperature=temp)
+
+
+def generate_error(config: RunnableConfig, error_msg: str, goto: str) -> Command:
+  """Helper to generate standardized errors.
+
+  Args:
+    config (RunnableConfig): The configuration of the node.
+    error_msg (str): The error message.
+    goto (str): The node to jump to.
+
+  Returns:
+    Command: A command to jump to the specified node and update the errors.
+  """
+  at_node: str = config["metadata"].get("langgraph_node", "unknown")
+
+  return Command(goto=goto, update={"errors": (GraphError(node=at_node, error_msg=error_msg),)})

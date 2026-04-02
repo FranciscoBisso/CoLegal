@@ -46,7 +46,7 @@ def load_with_pymupdf4llm(
   """
 
   rprint(
-    f"[bold blue]📄 Processing with[/] [bold orange1]PyMuPDF4LLM[/]\t[bold grey82]{state.file_metadata.name}[/]"
+    f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
   )
 
   try:
@@ -133,7 +133,7 @@ def load_with_rapidocr(
   """
 
   rprint(
-    f"[bold blue]📄 Processing with[/] [bold light_coral]RapidOCR[/]\t[bold grey82]{state.file_metadata.name}[/]"
+    f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
   )
   try:
     file_path = str(state.file_metadata.path)
