@@ -124,7 +124,7 @@ def extract_court_resolutions(
       SystemMessage(
         EXTRACT_COURT_RESOLUTIONS.format(output_schema="ResolucionesJudicialesExtraidas")
       ),
-      HumanMessage(f"\n\n---\n\n{state.parsed_document.cuerpo}\n\n---"),
+      HumanMessage(f"\n\n---\n\n{state.parsed_document.textual}\n\n---"),
     ]
 
     st_llm: Runnable = extractor.with_structured_output(ResolucionesJudicialesExtraidas)
@@ -281,6 +281,7 @@ def update_parent_state(
     )
 
   final_result: DespachoJudicialProcesado = DespachoJudicialProcesado(
+    metadatos=state.document.metadata,
     **state.parsed_document.model_dump(),
     resoluciones_extraidas=state.extracted_rulings,
   )

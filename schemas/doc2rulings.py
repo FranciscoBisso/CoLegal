@@ -13,50 +13,44 @@ from schemas.shared import GraphError, merge_tuples
 
 
 # SCHEMAS
-class MetadatosDespachoJudicial(BaseModel):
-  """Metadatos identitarios de un despacho judicial.
+class DespachoJudicialBase(BaseModel):
+  """Representación integral de un despacho judicial para extracción estructurada.
 
-  Consolida la información técnica y de contexto que permite la correcta identificación del expediente y la validez legal del documento.
+  Capta la estructura completa del despacho judicial, integrando tanto el texto que contiene la voluntad del órgano judicial como los datos que hacen a los requisitos formales para su validez legal.
 
   Attributes:
-    caratula (str): Identificación de las partes y el objeto del juicio (ej: "Sánchez c/ López s/ Daños").
-    competencia_material (str): Fuero o materia en la que interviene el juzgado (Civil, Comercial, Laboral, etc.).
+    caratula (str): Identificación de las partes y el objeto del proceso judicial (ej: "Sánchez c/ López s/ Daños").
     fecha_firma (datetime.datetime): Fecha y hora en que se registró la firma digital o física del documento.
-    firmante (str): Nombre y cargo del funcionario judicial que suscribe la notificación.
-    jurisdiccion (str): Ámbito territorial o institucional del juzgado (ej: PJN, PBA, CABA).
-    num_expediente (str): ID único de identificación del proceso judicial.
-    num_juzgado (int): Identificador numérico de la unidad judicial emisora.
+    firmantes (list[str]): Nombres de los funcionarios judiciales que suscriben el documento.
+    fuero (str): Fuero del juzgado o Sala interviniente (Civil, Comercial, Laboral, etc.).
+    jurisdiccion (str): Ámbito territorial o institucional de competencia del juzgado o Sala interviniente (ej: Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, etc.).
+    num_expediente (str): Número único de identificación del expediente judicial (ej: 12345/2023).
+    num_juzgado (int): Número del juzgado o Sala interviniente.
+    textual (str): Transcripción literal y completa de las declaraciones, órdenes, mandatos y decisiones del órgano judicial.
   """
 
-  caratula: str = Field(description="Identificación de las partes y el tipo de proceso (carátula).")
-  competencia_material: str = Field(
-    description="Materia o fuero del juzgado interviniente (Civil, Comercial, Laboral, etc.)."
+  caratula: str = Field(
+    description="Identificación de las partes y el objeto del proceso judicial (ej: 'Sánchez c/ López s/ Daños')."
   )
-  fecha_firma: datetime.datetime = Field(description="Fecha y hora de la firma del documento.")
-  firmante: str = Field(description="Funcionario judicial que suscribe el acto.")
+  fecha_firma: datetime.datetime = Field(description="Fecha y hora de la firma el documento.")
+  firmantes: list[str] = Field(
+    description="Nombres de los funcionarios judiciales que suscriben el documento."
+  )
+  fuero: str = Field(
+    description="Fuero del juzgado o Sala interviniente (Civil, Comercial, Laboral, etc.)."
+  )
   jurisdiccion: str = Field(
-    description="Ámbito territorial o institucional de competencia (ej: PJN, PBA)."
+    description="Ámbito territorial o institucional de competencia del juzgado o Sala interviniente"
+    " (ej: Poder Judicial de la Nación, Poder Judicial de la Provincia de Buenos Aires, etc.)."
   )
   num_expediente: str = Field(
     description="Número único de identificación del expediente judicial (ej: 12345/2023)."
   )
   num_juzgado: int = Field(
-    description="Número identificatorio del juzgado (extraer solo el número entero)."
+    description="Número del juzgado o Sala interviniente (extraer solo el número entero)."
   )
-
-
-class DespachoJudicialBase(MetadatosDespachoJudicial):
-  """Representación integral de un despacho judicial para extracción estructurada.
-
-  Capta la estructura completa del documento, integrando tanto los metadatos del expediente como el cuerpo textual donde reside la voluntad del juez.
-
-  Attributes:
-    cuerpo (str): Transcripción literal de las órdenes, mandatos y decisiones del órgano judicial.
-  """
-
-  cuerpo: str = Field(
-    description="Transcripción literal y completa del cuerpo textual del despacho judicial (documento) que contiene las órdenes, mandatos o decisiones dictadas por el órgano judicial."
-    " Debe incluir todas las órdenes, mandatos o decisiones dictadas por el órgano judicial."
+  textual: str = Field(
+    description="Transcripción literal y completa de las declaraciones, órdenes, mandatos y decisiones del órgano judicial."
     " Omitir encabezados administrativos repetitivos o pies de página técnicos que no formen parte del sentido jurídico."
   )
 
@@ -76,12 +70,15 @@ class ResolucionesJudicialesExtraidas(BaseModel):
 class DespachoJudicialProcesado(DespachoJudicialBase):
   """Modelo consolidado de un despacho judicial tras su análisis completo.
 
-  Representa el fin del procesamiento de un documento, vinculando los metadatos judiciales con sus resoluciones ya identificadas y extraídas.
+  Hereda de `DespachoJudicialBase` y añade los campos `metadatos` y `resoluciones_extraidas`.
 
   Attributes:
+    metadatos (dict): Metadatos del pdf.
     resoluciones_extraidas (list[str]): Lista definitiva de las resoluciones detectadas en el despacho judicial.
+
   """
 
+  metadatos: dict = Field(default_factory=dict, description="Metadatos del pdf.")
   resoluciones_extraidas: list[str] = Field(
     description="Lista definitiva de las resoluciones detectadas en el despacho judicial."
   )
