@@ -1,3 +1,4 @@
+from typing import Any
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -23,18 +24,34 @@ if __name__ == "__main__":
     pass
 
   snapshot: StateSnapshot = graph.get_state(config, subgraphs=True)
+  values: dict[str, Any] | Any = snapshot.values
+  court_orders = values.get("court_orders", [])
+  errors = values.get("errors", [])
+  unloaded_docs = values.get("unloaded_docs", [])
+  loaded_docs = values.get("loaded_docs", [])
+  rprint(f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", values)
 
-  req_docs: str = "\n\n\n\n[bold yellow]> SHOW LOADED DOCS? (Y/N)[/]"
-  res_docs: bool = (
-    ask(case_sensitive=False, choices=["Y", "N"], console=con, default="Y", prompt=req_docs) == "Y"
-  )
-  req_orders: str = "[bold yellow]> SHOW COURT ORDERS? (Y/N)[/]"
-  res_orders: bool = (
-    ask(case_sensitive=False, choices=["Y", "N"], console=con, default="Y", prompt=req_orders)
+  docs: bool = (
+    ask(
+      case_sensitive=False,
+      choices=["Y", "N"],
+      console=con,
+      default="Y",
+      prompt="[bold yellow]> SHOW LOADED DOCS? (Y/N)[/]",
+    )
     == "Y"
   )
-  if res_docs:
-    loaded_docs = snapshot.values.get("loaded_docs", [])
+  orders: bool = (
+    ask(
+      case_sensitive=False,
+      choices=["Y", "N"],
+      console=con,
+      default="Y",
+      prompt="[bold yellow]> SHOW COURT ORDERS? (Y/N)[/]",
+    )
+    == "Y"
+  )
+  if docs:
     rprint(f"\n\n\n\n[bold sea_green1]> LOADED:[/] {len(loaded_docs)}")
     for i, d in enumerate(loaded_docs):
       rprint(
@@ -44,7 +61,6 @@ if __name__ == "__main__":
         f"\n\n[bold cyan]{'===' * 15}[/]",
       )
 
-    unloaded_docs = snapshot.values.get("unloaded_docs", [])
     rprint(f"\n\n\n\n[bold red1]> UNLOADED:[/] {len(unloaded_docs)}")
     for i, d in enumerate(unloaded_docs):
       rprint(
@@ -54,8 +70,7 @@ if __name__ == "__main__":
         f"\n[bold yellow]> CONTENT:[/]\n[grey74]{d.page_content}[/]",
       )
 
-  if res_orders:
-    court_orders = snapshot.values.get("court_orders", [])
+  if orders:
     rprint(f"\n\n\n\n[bold sky_blue2]> COURT ORDERS:[/] {len(court_orders)}")
     for i, order in enumerate(court_orders):
       rprint(
@@ -64,9 +79,4 @@ if __name__ == "__main__":
         order,
       )
 
-  rprint(
-    f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n",
-    snapshot.values.get("errors", ()),
-    "\n\n",
-    snapshot.values.get("court_orders", []),
-  )
+  rprint("\n\n\n\n[bold light_coral]> ERRORS:[/]", errors)

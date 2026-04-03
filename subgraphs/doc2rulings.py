@@ -30,8 +30,8 @@ prompts: Path = CWD / "prompts"
 EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolution.md")
 
 load_dotenv()
-parser = select_llm("gpt120")
-extractor = select_llm("llama33")
+parser = select_llm("llama33")
+extractor = select_llm("gpt20")
 
 
 def parse_ruling(
@@ -77,7 +77,7 @@ def parse_ruling(
         "errors": (
           GraphError(
             node="parse_ruling",
-            error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
+            error_msg=f"❌ TypeError: LLM output is {type(st_output)}, not `DespachoJudicialBase`",
           ),
         )
       },
@@ -139,7 +139,7 @@ def extract_court_resolutions(
         "errors": (
           GraphError(
             node="extract_court_resolutions",
-            error_msg="❌ TypeError: LLM output is not an instance of `ResolucionesJudicialesExtraidas`",
+            error_msg=f"❌ TypeError: LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`",
           ),
         )
       },
@@ -196,8 +196,8 @@ def review_court_resolutions_extraction(
     )
     output = st_llm.invoke(prompt)
 
-    if isinstance(output, DespachoJudicialBase):
-      return {"extracted_rulings": output}
+    if isinstance(output, ResolucionesJudicialesExtraidas):
+      return {"extracted_rulings": output.listado}
 
     return Command(
       goto="update_parent_state",
@@ -205,7 +205,7 @@ def review_court_resolutions_extraction(
         "errors": (
           GraphError(
             node="review_court_resolutions_extraction",
-            error_msg="❌ TypeError: LLM output is not an instance of `DespachoJudicialBase`",
+            error_msg=f"❌ TypeError: LLM output is {type(output)}, not `ResolucionesJudicialesExtraidas`",
           ),
         )
       },
@@ -242,8 +242,7 @@ def update_parent_state(
 ) -> dict[Literal["court_orders", "errors"], list[DespachoJudicialProcesado] | tuple[GraphError]]:
   """Propagates the processed ruling results back to the parent graph.
 
-  Consolidates the parsed metadata and the extracted resolutions into a
-  `DespachoJudicialProcesado` object.
+  Consolidates the parsed metadata and the extracted resolutions into a `DespachoJudicialProcesado` object.
   Then, updates the parent's `court_orders` list.
   Finally, it handles the fanned-in propagation of errors if they occurred.
 
@@ -254,11 +253,13 @@ def update_parent_state(
     Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
 
+  previous_errors: tuple[GraphError, ...] = state.errors or ()
   if not state.parsed_document:
     return Command(
       graph=Command.PARENT,
       update={
-        "errors": (
+        "errors": previous_errors
+        + (
           GraphError(
             node="update_parent_state",
             error_msg="❌ AttributeError: `state.parsed_document` not found.",
@@ -271,7 +272,8 @@ def update_parent_state(
     return Command(
       graph=Command.PARENT,
       update={
-        "errors": (
+        "errors": previous_errors
+        + (
           GraphError(
             node="update_parent_state",
             error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
@@ -286,7 +288,10 @@ def update_parent_state(
     resoluciones_extraidas=state.extracted_rulings,
   )
 
-  return Command(graph=Command.PARENT, update={"court_orders": [final_result]})
+  return Command(
+    graph=Command.PARENT,
+    update={"court_orders": [final_result], "errors": state.errors},
+  )
 
 
 def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateGraph:
