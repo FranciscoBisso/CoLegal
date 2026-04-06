@@ -13,20 +13,18 @@ from rich.progress import track
 from schemas.shared import FileMetadata, GraphError
 
 type LLM = Literal[
-  "gcomp",
-  "gcomp_mini",
   "gpt20",
   "gpt120",
-  "gmn20flash",
-  "gmn25flash",
-  "gmn25lite",
-  "gmn3flash",
-  "gmn3pro",
   "kimik2",
   "llama31",
   "llama33",
-  "llama4guard",
   "qwen",
+  "gmn25flash",
+  "gmn25lite",
+  "gmn25pro",
+  "gmn3flash",
+  "gmn31lite",
+  "gmn31pro",
 ]
 
 
@@ -174,41 +172,45 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   """Initializes and returns a specific LLM instance.
 
   Args:
-    model (LLM): The identifier of the model to use. Must be one of the supported model codes (e.g., `'llama33'`, `'gmn25flash'`).
+    model (LLM): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"kimik2"`, `"llama31"`, `"llama33"`, `"qwen"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`).
     temp (float): The temperature to use for the LLM. Defaults to `0.0`.
 
   Returns:
     An instance of `ChatGroq` or `ChatGoogleGenerativeAI` configured with the selected model.
 
   Raises:
-    AssertionError: If the provided model identifier is not supported.
+    AssertionError: if the provided model identifier is not supported.
   """
 
   # Mapeo de modelos
-  collection_of_models: dict[str, tuple[str, str]] = {
-    # Groq models
-    "gcomp": ("groq", "groq/compound"),
-    "gcomp_mini": ("groq", "groq/compound-mini"),
+  models: dict[str, tuple[str, str]] = {
+    # GROQ
+    #  OpenAI
     "gpt20": ("groq", "openai/gpt-oss-20b"),
     "gpt120": ("groq", "openai/gpt-oss-120b"),
+    #  Moonshot
     "kimik2": ("groq", "moonshotai/kimi-k2-instruct-0905"),
+    #  Meta
     "llama31": ("groq", "llama-3.1-8b-instant"),
     "llama33": ("groq", "llama-3.3-70b-versatile"),
-    "llama4guard": ("groq", "meta-llama/llama-guard-4-12b"),
+    #  Qwen
     "qwen": ("groq", "qwen/qwen3-32b"),
-    # Google models
-    "gmn20flash": ("google", "gemini-2.0-flash"),
+    # GOOGLE
+    #  Gemini 2.5
     "gmn25flash": ("google", "gemini-2.5-flash"),
     "gmn25lite": ("google", "gemini-2.5-flash-lite"),
+    "gmn25pro": ("google", "gemini-2.5-pro"),
+    #  Gemini 3
     "gmn3flash": ("google", "gemini-3-flash-preview"),
-    "gmn3pro": ("google", "gemini-3-pro-preview"),
+    "gmn31lite": ("google", "gemini-3.1-flash-lite-preview"),
+    "gmn31pro": ("google", "gemini-3.1-pro-preview"),
   }
 
   selected: str = model.lower().strip()
 
-  assert selected in collection_of_models, f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m"
+  assert selected in models, f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m"
 
-  provider, model_name = collection_of_models[selected]
+  provider, model_name = models[selected]
 
   if provider == "groq":
     return ChatGroq(model=model_name, temperature=temp)
@@ -216,19 +218,19 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
 
 
 def report_error(
-  config: RunnableConfig, error_msg: str, graph: bool = False, goto: str | None = None
+  config: RunnableConfig, error_msg: str, goto: str | None = None, graph: bool = False
 ) -> Command:
-  """Helper to generate standardized errors.
+  """Generates standardized errors.
 
   Args:
     config (`RunnableConfig`): Configuration for a `Runnable`.
     error_msg (`str`): The error message.
-    graph (`bool`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
     goto (`str | None`): Can be one of the following:
       - Name of the node to navigate to next (any node that belongs to the specified `graph`)
       - Sequence of node names to navigate to next
       - `Send` object (to execute a node with the input provided)
       - Sequence of `Send` objects
+    graph (`bool`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
 
   Returns:
     `Command`: One or more commands to update errors and send messages to nodes.
