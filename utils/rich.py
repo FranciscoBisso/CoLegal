@@ -183,7 +183,7 @@ custom_theme = Theme(
 )
 
 # RICH
-con = Console(tab_size=4, theme=custom_theme)
+con = Console(tab_size=2, theme=custom_theme)
 ask = Prompt.ask
 rprint = con.print
 

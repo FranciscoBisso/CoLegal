@@ -215,17 +215,34 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   return ChatGoogleGenerativeAI(model=model_name, temperature=temp)
 
 
-def generate_error(config: RunnableConfig, error_msg: str, goto: str) -> Command:
+def report_error(
+  config: RunnableConfig, error_msg: str, graph: bool = False, goto: str | None = None
+) -> Command:
   """Helper to generate standardized errors.
 
   Args:
-    config (RunnableConfig): The configuration of the node.
-    error_msg (str): The error message.
-    goto (str): The node to jump to.
+    config (`RunnableConfig`): Configuration for a `Runnable`.
+    error_msg (`str`): The error message.
+    graph (`bool`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
+    goto (`str | None`): Can be one of the following:
+      - Name of the node to navigate to next (any node that belongs to the specified `graph`)
+      - Sequence of node names to navigate to next
+      - `Send` object (to execute a node with the input provided)
+      - Sequence of `Send` objects
 
   Returns:
-    Command: A command to jump to the specified node and update the errors.
+    `Command`: One or more commands to update errors and send messages to nodes.
   """
+  if not config["metadata"]:
+    raise KeyError("❌ report_error() => MISSING CONFIG.")
+  if not error_msg:
+    raise ValueError("❌ report_error() => MISSING ERROR MESSAGE.")
+
+  parent_graph: Command | None = Command.PARENT if graph else None
   at_node: str = config["metadata"].get("langgraph_node", "unknown")
 
-  return Command(goto=goto, update={"errors": (GraphError(node=at_node, error_msg=error_msg),)})
+  return Command(
+    graph=parent_graph,
+    goto=goto,
+    update={"errors": (GraphError(node=at_node, error_msg=error_msg),)},
+  )
