@@ -250,15 +250,12 @@ def write_error(
   if error.__traceback__:
     tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
 
-  # Centralize iconization
-  clean_msg: str = f"❌ {msg}" if not msg.startswith("❌") else msg
-
   return Command(
     graph=parent_graph,
     goto=goto,
     update={
       "errors": (
-        GraphError(node=at_node, error_msg=clean_msg, exception_type=exc_type, traceback=tb),
+        GraphError(node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb),
       )
     },
   )

@@ -80,8 +80,8 @@ def load_with_pymupdf4llm(
           "document": doc,
           "errors": (
             GraphError(
-              node="load_with_pymupdf4llm",
-              error_msg=f"❌ PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
+              node=config["metadata"].get("langgraph_node", "unknown"),
+              error_msg=f"PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
               exception_type="ValueError",
             ),
           ),
@@ -96,8 +96,8 @@ def load_with_pymupdf4llm(
         "document": doc,
         "errors": (
           GraphError(
-            node="load_with_pymupdf4llm",
-            error_msg=f"❌ PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
+            node=config["metadata"].get("langgraph_node", "unknown"),
+            error_msg=f"PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
             exception_type="ValueError",
           ),
         ),
@@ -109,7 +109,7 @@ def load_with_pymupdf4llm(
       "status": ConversionStatus.PENDING,
       "errors": (
         GraphError(
-          node="load_with_pymupdf4llm",
+          node=config["metadata"].get("langgraph_node", "unknown"),
           error_msg=str(e),
           exception_type=type(e).__name__,
           traceback="".join(format_exception(type(e), e, e.__traceback__))
@@ -179,8 +179,8 @@ def load_with_rapidocr(
       "document": doc,
       "errors": (
         GraphError(
-          node="load_with_rapidocr",
-          error_msg=f"❌ RapidOCR failed to extract quality text for: `{state.file_metadata.name}`",
+          node=config["metadata"].get("langgraph_node", "unknown"),
+          error_msg=f"RapidOCR failed to extract quality text for: `{state.file_metadata.name}`",
           exception_type="ValueError",
         ),
       ),
@@ -192,7 +192,7 @@ def load_with_rapidocr(
       "status": ConversionStatus.PENDING,
       "errors": (
         GraphError(
-          node="load_with_rapidocr",
+          node=config["metadata"].get("langgraph_node", "unknown"),
           error_msg=str(e),
           exception_type=type(e).__name__,
           traceback="".join(format_exception(type(e), e, e.__traceback__))

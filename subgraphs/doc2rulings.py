@@ -162,8 +162,8 @@ def review_court_resolutions_extraction(
       update={
         "errors": (
           GraphError(
-            node="review_court_resolutions_extraction",
-            error_msg=f"❌ TypeError: LLM output is {type(output)}, not `ResolucionesJudicialesExtraidas`",
+            node=config["metadata"].get("langgraph_node", "unknown"),
+            error_msg=f"LLM output is {type(output)}, not `ResolucionesJudicialesExtraidas`",
             exception_type="TypeError",
           ),
         )
@@ -176,7 +176,7 @@ def review_court_resolutions_extraction(
       update={
         "errors": (
           GraphError(
-            node="review_court_resolutions_extraction",
+            node=config["metadata"].get("langgraph_node", "unknown"),
             error_msg=str(e),
             exception_type=type(e).__name__,
             traceback="".join(traceback.format_exception(type(e), e, e.__traceback__))
@@ -224,8 +224,8 @@ def update_parent_state(
         "errors": previous_errors
         + (
           GraphError(
-            node="update_parent_state",
-            error_msg="❌ AttributeError: `state.parsed_document` not found.",
+            node=config["metadata"].get("langgraph_node", "unknown"),
+            error_msg="`state.parsed_document` not found.",
             exception_type="AttributeError",
           ),
         )
@@ -239,8 +239,8 @@ def update_parent_state(
         "errors": previous_errors
         + (
           GraphError(
-            node="update_parent_state",
-            error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
+            node=config["metadata"].get("langgraph_node", "unknown"),
+            error_msg="`state.extracted_rulings` not found.",
             exception_type="AttributeError",
           ),
         )
