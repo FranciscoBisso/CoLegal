@@ -17,7 +17,7 @@ load_dotenv()
 if __name__ == "__main__":
   graph: CompiledStateGraph = build_graph(checkpointer=MemorySaver())
   kickoff_state: GraphState = GraphState(dir_path=PDF_DIR)
-  config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())[:5]})
+  config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())}, tags=["parent"])
 
   for event in graph.stream(kickoff_state, config=config, stream_mode="updates", subgraphs=True):
     # rprint(f"{event}\n\n")

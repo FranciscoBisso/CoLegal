@@ -1,6 +1,7 @@
 """Utilities (functions & constants) for graphs' workflows."""
 
 import re
+import traceback
 from pathlib import Path
 from typing import Literal, Union
 
@@ -43,7 +44,7 @@ def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadat
     file_type (str): The file extension to filter by. Defaults to `"pdf"`.
 
   Returns:
-    list[FileMetadata]: A list of `FileMetadata` objects for found files.
+    A list of `FileMetadata` objects for found files.
 
   Raises:
     ValueError: If the directory does not exist, is empty, or no files of the specified type are found.
@@ -90,10 +91,10 @@ def clean_text(text: str) -> str:
     4. Trims leading/trailing whitespace from paragraphs.
 
   Args:
-    text: The input text to clean.
+    text (str): The input text to clean.
 
   Returns:
-    str: The cleaned and normalized text.
+    The cleaned and normalized text.
   """
 
   # FROM NON-BREAKING SPACE CHARACTER TO A REGULAR SPACE
@@ -122,7 +123,7 @@ def is_text_corrupt(text) -> bool:
     text (str): The text to analyze.
 
   Returns:
-    bool: `True` if the text is empty or has a low valid character ratio (< 0.7), `False` otherwise.
+    `True` if the text is empty or has a low valid character ratio (< 0.7), `False` otherwise.
   """
 
   if not text.strip():
@@ -146,7 +147,7 @@ def validate_content(text: str, keywords: list[str]) -> bool:
     text: The extracted text to validate.
 
   Returns:
-    bool: True if text is not corrupt and contains at least one keyword.
+    `True` if text is not corrupt and contains at least one keyword.
   """
   if not text or is_text_corrupt(text):
     return False
@@ -162,7 +163,7 @@ def load_md_file(path2md: Path) -> str:
     path2md (Path): The path to the markdown file.
 
   Returns:
-    str: The content of the markdown file.
+    The content of the markdown file.
   """
 
   return path2md.read_text(encoding="utf-8")
@@ -217,14 +218,14 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   return ChatGoogleGenerativeAI(model=model_name, temperature=temp)
 
 
-def report_error(
-  config: RunnableConfig, error_msg: str, goto: str | None = None, graph: bool = False
+def write_error(
+  config: RunnableConfig, error: Exception, goto: str | None = None, graph: bool = False
 ) -> Command:
-  """Generates standardized errors.
+  """Generates standardized errors with forensic context.
 
   Args:
     config (`RunnableConfig`): Configuration for a `Runnable`.
-    error_msg (`str`): The error message.
+    error (`Exception`): The exception object to report.
     goto (`str | None`): Can be one of the following:
       - Name of the node to navigate to next (any node that belongs to the specified `graph`)
       - Sequence of node names to navigate to next
@@ -233,18 +234,31 @@ def report_error(
     graph (`bool`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
 
   Returns:
-    `Command`: One or more commands to update errors and send messages to nodes.
+    A `Command` to update errors and send messages to nodes.
   """
-  if not config["metadata"]:
-    raise KeyError("❌ report_error() => MISSING CONFIG.")
-  if not error_msg:
-    raise ValueError("❌ report_error() => MISSING ERROR MESSAGE.")
+  if not config.get("metadata"):
+    raise KeyError("❌ Missing `config['metadata']`.")
+  if not error or not isinstance(error, Exception):
+    raise ValueError("❌ `error` must be a valid `Exception` object.")
 
   parent_graph: Command | None = Command.PARENT if graph else None
   at_node: str = config["metadata"].get("langgraph_node", "unknown")
+  exc_type: str = type(error).__name__
+  msg: str = str(error)
+  tb: str | None = None
+
+  if error.__traceback__:
+    tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+
+  # Centralize iconization
+  clean_msg: str = f"❌ {msg}" if not msg.startswith("❌") else msg
 
   return Command(
     graph=parent_graph,
     goto=goto,
-    update={"errors": (GraphError(node=at_node, error_msg=error_msg),)},
+    update={
+      "errors": (
+        GraphError(node=at_node, error_msg=clean_msg, exception_type=exc_type, traceback=tb),
+      )
+    },
   )

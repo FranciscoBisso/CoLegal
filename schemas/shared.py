@@ -25,10 +25,14 @@ class GraphError(NamedTuple):
   Attributes:
     node (`str`): The name of the node where the failure was caught.
     error_msg (`str`): A descriptive message or traceback of the error.
+    exception_type (`str`): The Python exception class name (e.g., 'ValueError').
+    traceback (`str | None`): The full traceback if captured.
   """
 
   node: str
   error_msg: str
+  exception_type: str = "UnknownError"
+  traceback: str | None = None
 
 
 # REDUCERS

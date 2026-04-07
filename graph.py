@@ -8,6 +8,7 @@ resolutions using the notifications manager.
 from typing import Never
 
 from dotenv import load_dotenv
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
@@ -17,10 +18,9 @@ from langgraph.types import Checkpointer, Command, Send
 from schemas.doc2rulings import Doc2RulingsState
 from schemas.graph import GraphState
 from schemas.pdf2doc import PDF2DocState
-from schemas.shared import GraphError
 from subgraphs.doc2rulings import build_doc2ruling_parser
 from subgraphs.pdf2doc import build_pdf2doc_loader
-from utils.helpers import FileMetadata, find_files
+from utils.helpers import FileMetadata, find_files, write_error
 
 load_dotenv()
 
@@ -28,7 +28,7 @@ pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=MemorySaver())
 doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=MemorySaver())
 
 
-def send_to_pdf2doc(state: GraphState) -> list[Send] | Command:
+def send_to_pdf2doc(state: GraphState, config: RunnableConfig) -> list[Send] | Command:
   """Orchestrates parallel PDF processing by triggering the `pdf2doc` subgraph for each file.
 
   Scans the directory for PDF files. Then, uses the `Send` mechanism to initiate independent, concurrent processing threads.
@@ -45,13 +45,10 @@ def send_to_pdf2doc(state: GraphState) -> list[Send] | Command:
     return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
 
   except Exception as e:
-    return Command(
-      update={"errors": (GraphError(node="send_to_pdf2doc", error_msg=str(e)),)},
-      goto=END,
-    )
+    return write_error(config=config, error=e, goto=END)
 
 
-def sync_state(state: GraphState) -> dict[Never, Never]:
+def sync_state(state: GraphState, config: RunnableConfig) -> dict[Never, Never]:
   """Serves as a synchronization barrier for parallel processing nodes.
 
   Ensures that all concurrent branches initiated by a previous fan-out (like `send_to_pdf2doc`) have completed their updates to the main state before the graph proceeds.
@@ -65,7 +62,7 @@ def sync_state(state: GraphState) -> dict[Never, Never]:
   return {}
 
 
-def send_to_doc2ruling_parser(state: GraphState) -> list[Send] | Command:
+def send_to_doc2ruling_parser(state: GraphState, config: RunnableConfig) -> list[Send] | Command:
   """Triggers parallel extraction of court rulings from loaded documents.
 
   Uses the `Send` mechanism to process each previously loaded document through the `doc2ruling` subgraph.
@@ -78,17 +75,7 @@ def send_to_doc2ruling_parser(state: GraphState) -> list[Send] | Command:
     A list of `Send` objects targeting the `doc2ruling` node, or a `Command` for errors (`GraphError`).
   """
   if not state.loaded_docs:
-    return Command(
-      update={
-        "errors": (
-          GraphError(
-            node="send_to_doc2ruling_parser",
-            error_msg='AttributeError: no `"loaded_docs"` in state',
-          ),
-        ),
-      },
-      goto=END,
-    )
+    return write_error(config=config, error=AttributeError("No `state.loaded_docs`"), goto=END)
 
   return [Send(node="doc2ruling", arg=Doc2RulingsState(document=doc)) for doc in state.loaded_docs]
 

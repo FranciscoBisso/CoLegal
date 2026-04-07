@@ -4,12 +4,13 @@ This module contains the logic for processing individual court documents,
 extracting relevant legal resolutions, and classifying their nature.
 """
 
+import traceback
 from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
-from langchain_core.runnables import Runnable
+from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -23,7 +24,7 @@ from schemas.doc2rulings import (
   ResolucionesJudicialesExtraidas,
 )
 from schemas.shared import GraphError
-from utils.helpers import CWD, load_md_file, select_llm
+from utils.helpers import CWD, load_md_file, select_llm, write_error
 from utils.rich import rprint
 
 prompts: Path = CWD / "prompts"
@@ -35,7 +36,7 @@ extractor = select_llm("gpt20")
 
 
 def parse_ruling(
-  state: Doc2RulingsState,
+  state: Doc2RulingsState, config: RunnableConfig
 ) -> Command | dict[Literal["parsed_document"], DespachoJudicialBase]:
   """Parses a court document to extract its metadata and body content.
 
@@ -50,16 +51,10 @@ def parse_ruling(
   """
 
   if not state.document:
-    return Command(
+    return write_error(
+      config=config,
+      error=AttributeError("`state.document` not found"),
       goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node="parse_ruling",
-            error_msg="❌ AttributeError: `state.document` not found.",
-          ),
-        )
-      },
     )
 
   try:
@@ -71,27 +66,18 @@ def parse_ruling(
     if isinstance(st_output, DespachoJudicialBase):
       return {"parsed_document": st_output}
 
-    return Command(
+    return write_error(
+      config=config,
+      error=TypeError(f"LLM output is {type(st_output)}, not `DespachoJudicialBase`"),
       goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node="parse_ruling",
-            error_msg=f"❌ TypeError: LLM output is {type(st_output)}, not `DespachoJudicialBase`",
-          ),
-        )
-      },
     )
 
   except Exception as e:
-    return Command(
-      goto="update_parent_state",
-      update={"errors": (GraphError(node="parse_ruling", error_msg=f"❌ Exception: {e}"),)},
-    )
+    return write_error(config=config, error=e, goto="update_parent_state")
 
 
 def extract_court_resolutions(
-  state: Doc2RulingsState,
+  state: Doc2RulingsState, config: RunnableConfig
 ) -> Command | dict[Literal["extracted_rulings"], ResolucionesJudicialesExtraidas]:
   """Identifies and extracts individual resolutions from the parsed document body.
 
@@ -106,16 +92,10 @@ def extract_court_resolutions(
   """
 
   if not state.parsed_document:
-    return Command(
+    return write_error(
+      config=config,
+      error=AttributeError("`state.parsed_document` not found"),
       goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node="extract_court_resolutions",
-            error_msg="❌ AttributeError: `state.parsed_document` not found.",
-          ),
-        )
-      },
     )
 
   try:
@@ -133,34 +113,18 @@ def extract_court_resolutions(
     if isinstance(st_output, ResolucionesJudicialesExtraidas):
       return {"extracted_rulings": st_output.listado}
 
-    return Command(
+    return write_error(
+      config=config,
+      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`"),
       goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node="extract_court_resolutions",
-            error_msg=f"❌ TypeError: LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`",
-          ),
-        )
-      },
     )
 
   except Exception as e:
-    return Command(
-      goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node="extract_court_resolutions",
-            error_msg=f"❌ Exception: {e}",
-          ),
-        )
-      },
-    )
+    return write_error(config=config, error=e, goto="update_parent_state")
 
 
 def review_court_resolutions_extraction(
-  state: Doc2RulingsState,
+  state: Doc2RulingsState, config: RunnableConfig
 ) -> dict[Literal["extracted_rulings"], DespachoJudicialBase] | Command:
   """Reviews and refines the LLM-extracted court resolutions for quality.
 
@@ -173,16 +137,10 @@ def review_court_resolutions_extraction(
     A dictionary updating `extracted_rulings` or a `Command` to handle errors.
   """
   if not state.extracted_rulings:
-    return Command(
+    return write_error(
+      config=config,
+      error=AttributeError("Missing `state.extracted_rulings`"),
       goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node="review_court_resolutions_extraction",
-            error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
-          ),
-        )
-      },
     )
 
   try:
@@ -206,6 +164,7 @@ def review_court_resolutions_extraction(
           GraphError(
             node="review_court_resolutions_extraction",
             error_msg=f"❌ TypeError: LLM output is {type(output)}, not `ResolucionesJudicialesExtraidas`",
+            exception_type="TypeError",
           ),
         )
       },
@@ -218,14 +177,18 @@ def review_court_resolutions_extraction(
         "errors": (
           GraphError(
             node="review_court_resolutions_extraction",
-            error_msg=f"❌ Exception: {e}",
+            error_msg=str(e),
+            exception_type=type(e).__name__,
+            traceback="".join(traceback.format_exception(type(e), e, e.__traceback__))
+            if e.__traceback__
+            else None,
           ),
         )
       },
     )
 
 
-def classify_resolution_nature(state: Doc2RulingsState):
+def classify_resolution_nature(state: Doc2RulingsState, config: RunnableConfig):
   """Analyzes and categorizes the legal nature of each extracted resolution.
 
   Determines if a resolution is procedural, substantive, or administrative,
@@ -238,7 +201,7 @@ def classify_resolution_nature(state: Doc2RulingsState):
 
 
 def update_parent_state(
-  state: Doc2RulingsState,
+  state: Doc2RulingsState, config: RunnableConfig
 ) -> dict[Literal["court_orders", "errors"], list[DespachoJudicialProcesado] | tuple[GraphError]]:
   """Propagates the processed ruling results back to the parent graph.
 
@@ -263,6 +226,7 @@ def update_parent_state(
           GraphError(
             node="update_parent_state",
             error_msg="❌ AttributeError: `state.parsed_document` not found.",
+            exception_type="AttributeError",
           ),
         )
       },
@@ -277,6 +241,7 @@ def update_parent_state(
           GraphError(
             node="update_parent_state",
             error_msg="❌ AttributeError: `state.extracted_rulings` not found.",
+            exception_type="AttributeError",
           ),
         )
       },
