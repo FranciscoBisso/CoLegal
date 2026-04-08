@@ -4,7 +4,6 @@ This module contains the logic for processing individual court documents,
 extracting relevant legal resolutions, and classifying their nature.
 """
 
-import traceback
 from pathlib import Path
 from typing import Literal
 
@@ -24,7 +23,7 @@ from schemas.doc2rulings import (
   ResolucionesJudicialesExtraidas,
 )
 from schemas.shared import GraphError
-from utils.helpers import CWD, load_md_file, select_llm, write_error
+from utils.helpers import CWD, load_md_file, select_llm, traceback2str, write_error
 from utils.rich import rprint
 
 prompts: Path = CWD / "prompts"
@@ -179,9 +178,7 @@ def review_court_resolutions_extraction(
             node=config["metadata"].get("langgraph_node", "unknown"),
             error_msg=str(e),
             exception_type=type(e).__name__,
-            traceback="".join(traceback.format_exception(type(e), e, e.__traceback__))
-            if e.__traceback__
-            else None,
+            traceback=traceback2str(e),
           ),
         )
       },

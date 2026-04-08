@@ -1,9 +1,9 @@
 """Utilities (functions & constants) for graphs' workflows."""
 
 import re
-import traceback
 from pathlib import Path
-from typing import Literal, Union
+from traceback import FrameSummary, StackSummary, extract_tb
+from typing import Any, Literal, Union
 
 from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -218,6 +218,25 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   return ChatGoogleGenerativeAI(model=model_name, temperature=temp)
 
 
+def traceback2str(error: Exception) -> str | None:
+  """Extracts a concise, single-frame string representation of an exception's traceback.
+
+  Args:
+    error (`Exception`): The exception object to process.
+
+  Returns:
+    A formatted string `(filename:line)\ncode` or `None` if no traceback exists.
+  """
+  if not error.__traceback__:
+    return None
+
+  # Extract frames and filter structurally
+  tb_frames: StackSummary = extract_tb(error.__traceback__, limit=1)
+  tb_frame: FrameSummary = tb_frames[0]
+
+  return f"({Path(tb_frame.filename).name}:{tb_frame.lineno})\n{tb_frame.line}"
+
+
 def write_error(
   config: RunnableConfig, error: Exception, goto: str | None = None, graph: bool = False
 ) -> Command:
@@ -245,17 +264,12 @@ def write_error(
   at_node: str = config["metadata"].get("langgraph_node", "unknown")
   exc_type: str = type(error).__name__
   msg: str = str(error)
-  tb: str | None = None
-
-  if error.__traceback__:
-    tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+  tb = traceback2str(error)
 
   return Command(
     graph=parent_graph,
     goto=goto,
     update={
-      "errors": (
-        GraphError(node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb),
-      )
+      "errors": (GraphError(node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb),)
     },
   )

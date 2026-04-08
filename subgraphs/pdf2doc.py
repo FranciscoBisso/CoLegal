@@ -6,7 +6,6 @@ deemed corrupt or insufficient, it falls back to OCR using RapidOCR.
 """
 
 from pathlib import Path
-from traceback import format_exception
 from typing import Literal
 
 import pymupdf.layout  # noqa: F401
@@ -23,7 +22,7 @@ from pymupdf4llm import to_markdown
 
 from schemas.pdf2doc import ConversionStatus, PDF2DocState
 from schemas.shared import GraphError
-from utils.helpers import clean_text, validate_content
+from utils.helpers import clean_text, traceback2str, validate_content
 from utils.rich import rprint
 
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
@@ -112,9 +111,7 @@ def load_with_pymupdf4llm(
           node=config["metadata"].get("langgraph_node", "unknown"),
           error_msg=str(e),
           exception_type=type(e).__name__,
-          traceback="".join(format_exception(type(e), e, e.__traceback__))
-          if e.__traceback__
-          else None,
+          traceback=traceback2str(e),
         ),
       ),
     }
@@ -195,9 +192,7 @@ def load_with_rapidocr(
           node=config["metadata"].get("langgraph_node", "unknown"),
           error_msg=str(e),
           exception_type=type(e).__name__,
-          traceback="".join(format_exception(type(e), e, e.__traceback__))
-          if e.__traceback__
-          else None,
+          traceback=traceback2str(e),
         ),
       ),
     }

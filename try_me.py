@@ -1,3 +1,4 @@
+import random
 from typing import Any
 from uuid import uuid4
 
@@ -25,58 +26,18 @@ if __name__ == "__main__":
 
   snapshot: StateSnapshot = graph.get_state(config, subgraphs=True)
   values: dict[str, Any] | Any = snapshot.values
-  court_orders = values.get("court_orders", [])
-  errors = values.get("errors", [])
-  unloaded_docs = values.get("unloaded_docs", [])
-  loaded_docs = values.get("loaded_docs", [])
-  rprint(f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", values)
+  # rprint(f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", values)
 
-  docs: bool = (
-    ask(
-      case_sensitive=False,
-      choices=["Y", "N"],
-      console=con,
-      default="Y",
-      prompt="[bold yellow]> SHOW LOADED DOCS? (Y/N)[/]",
-    )
-    == "Y"
+  values2show: str = ask(
+    case_sensitive=False,
+    choices=list(values.keys()),
+    console=con,
+    prompt=f"[bold yellow]> WHICH VALUES DO YOU WANT TO SEE? ({', '.join(values.keys())})[/]",
   )
-  orders: bool = (
-    ask(
-      case_sensitive=False,
-      choices=["Y", "N"],
-      console=con,
-      default="Y",
-      prompt="[bold yellow]> SHOW COURT ORDERS? (Y/N)[/]",
+
+  for value in values2show.split(","):
+    rprint(
+      f"[bold {random.choice(['light_coral', 'sky_blue2', 'yellow', 'orange1', 'sea_green1'])}]{value.strip()}[/]:",
+      values[value.strip()],
+      f"\n\n[bold cyan]{'===' * 15}[/]\n\n",
     )
-    == "Y"
-  )
-  if docs:
-    rprint(f"\n\n\n\n[bold sea_green1]> LOADED:[/] {len(loaded_docs)}")
-    for i, d in enumerate(loaded_docs):
-      rprint(
-        f"\n[bold light_coral]> DOC N°:[/] [bold grey93]{i}[/]",
-        f"\n[bold sky_blue2]> METADATA:[/] [grey93]{d.metadata['title']}[/]",
-        f"\n[bold yellow]> CONTENT:[/]\n[grey93]{d.page_content}[/]",
-        f"\n\n[bold cyan]{'===' * 15}[/]",
-      )
-
-    rprint(f"\n\n\n\n[bold red1]> UNLOADED:[/] {len(unloaded_docs)}")
-    for i, d in enumerate(unloaded_docs):
-      rprint(
-        f"\n[bold grey74]{'===' * 15}[/]",
-        f"\n\n[bold light_coral]> DOC {i}[/]",
-        f"\n[bold sky_blue2]> METADATA:[/] [grey74]{d.metadata['title']}[/]",
-        f"\n[bold yellow]> CONTENT:[/]\n[grey74]{d.page_content}[/]",
-      )
-
-  if orders:
-    rprint(f"\n\n\n\n[bold sky_blue2]> COURT ORDERS:[/] {len(court_orders)}")
-    for i, order in enumerate(court_orders):
-      rprint(
-        f"\n[bold grey74]{'===' * 15}[/]",
-        f"\n\n[bold light_coral]> ORDER {i}[/]",
-        order,
-      )
-
-  rprint("\n\n\n\n[bold light_coral]> ERRORS:[/]", errors)
