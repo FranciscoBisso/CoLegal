@@ -1,5 +1,5 @@
 [project]
-name = "administrador-de-despachos-judiciales"
+name = "CoLegal"
 version = "0.1.0"
 description = "Un administrador de despachos judiciales"
 readme = "README.md"
@@ -12,6 +12,7 @@ dependencies = [
   "langchain-google-genai>=4.2.1",
   "langchain-groq>=1.1.2",
   "langgraph>=1.0.9",
+  "loguru>=0.7.3",
   "pdf2image>=1.17.0",
   "pillow>=12.1.1",
   "pydantic>=2.12.5",

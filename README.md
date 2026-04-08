@@ -1,4 +1,4 @@
-# ⚖️ Judicial Dispatch Administrator
+# ⚖️ CoLegal: Judicial Dispatch Administrator
 
 [![Python](https://img.shields.io/badge/Python-3.13+-blue.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Framework-LangGraph-orange.svg?style=flat-square)](https://docs.langchain.com/oss/python/langgraph/overview)
