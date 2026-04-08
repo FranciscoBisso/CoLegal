@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 from traceback import FrameSummary, StackSummary, extract_tb
-from typing import Any, Literal, Union
+from typing import Literal, Union
 
 from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
