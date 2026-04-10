@@ -20,7 +20,7 @@ from schemas.graph import GraphState
 from schemas.pdf2doc import PDF2DocState
 from subgraphs.doc2rulings import build_doc2ruling_parser
 from subgraphs.pdf2doc import build_pdf2doc_loader
-from utils.helpers import FileMetadata, find_files, write_error
+from utils.helpers import FileMetadata, dispatch_error, find_files
 
 load_dotenv()
 
@@ -45,7 +45,7 @@ def send_to_pdf2doc(state: GraphState, config: RunnableConfig) -> list[Send] | C
     return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
 
   except Exception as e:
-    return write_error(config=config, error=e, goto=END)
+    return dispatch_error(config=config, error=e, goto=END)
 
 
 def sync_state(state: GraphState, config: RunnableConfig) -> dict[Never, Never]:
@@ -75,7 +75,7 @@ def send_to_doc2ruling_parser(state: GraphState, config: RunnableConfig) -> list
     A list of `Send` objects targeting the `doc2ruling` node, or a `Command` for errors (`GraphError`).
   """
   if not state.loaded_docs:
-    return write_error(config=config, error=AttributeError("No `state.loaded_docs`"), goto=END)
+    return dispatch_error(config=config, error=AttributeError("No `state.loaded_docs`"), goto=END)
 
   return [Send(node="doc2ruling", arg=Doc2RulingsState(document=doc)) for doc in state.loaded_docs]
 

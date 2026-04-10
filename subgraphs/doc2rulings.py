@@ -22,15 +22,15 @@ from schemas.doc2rulings import (
   Doc2RulingsState,
   ResolucionesJudicialesExtraidas,
 )
-from schemas.shared import GraphError
-from utils.helpers import CWD, load_md_file, select_llm, traceback2str, write_error
+from schemas.shared import GraphError, merge_tuples
+from utils.helpers import CWD, dispatch_error, load_md_file, select_llm
 from utils.rich import rprint
 
 prompts: Path = CWD / "prompts"
 EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolution.md")
 
 load_dotenv()
-parser = select_llm("llama33")
+parser = select_llm("kimik2")
 extractor = select_llm("gpt20")
 
 
@@ -50,7 +50,7 @@ def parse_ruling(
   """
 
   if not state.document:
-    return write_error(
+    return dispatch_error(
       config=config,
       error=AttributeError("`state.document` not found"),
       goto="update_parent_state",
@@ -65,14 +65,14 @@ def parse_ruling(
     if isinstance(st_output, DespachoJudicialBase):
       return {"parsed_document": st_output}
 
-    return write_error(
+    return dispatch_error(
       config=config,
       error=TypeError(f"LLM output is {type(st_output)}, not `DespachoJudicialBase`"),
       goto="update_parent_state",
     )
 
   except Exception as e:
-    return write_error(config=config, error=e, goto="update_parent_state")
+    return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
 def extract_court_resolutions(
@@ -91,7 +91,7 @@ def extract_court_resolutions(
   """
 
   if not state.parsed_document:
-    return write_error(
+    return dispatch_error(
       config=config,
       error=AttributeError("`state.parsed_document` not found"),
       goto="update_parent_state",
@@ -112,14 +112,14 @@ def extract_court_resolutions(
     if isinstance(st_output, ResolucionesJudicialesExtraidas):
       return {"extracted_rulings": st_output.listado}
 
-    return write_error(
+    return dispatch_error(
       config=config,
       error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`"),
       goto="update_parent_state",
     )
 
   except Exception as e:
-    return write_error(config=config, error=e, goto="update_parent_state")
+    return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
 def review_court_resolutions_extraction(
@@ -136,7 +136,7 @@ def review_court_resolutions_extraction(
     A dictionary updating `extracted_rulings` or a `Command` to handle errors.
   """
   if not state.extracted_rulings:
-    return write_error(
+    return dispatch_error(
       config=config,
       error=AttributeError("Missing `state.extracted_rulings`"),
       goto="update_parent_state",
@@ -151,38 +151,19 @@ def review_court_resolutions_extraction(
     st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
       ResolucionesJudicialesExtraidas
     )
-    output = st_llm.invoke(prompt)
+    st_output = st_llm.invoke(prompt)
 
-    if isinstance(output, ResolucionesJudicialesExtraidas):
-      return {"extracted_rulings": output.listado}
+    if isinstance(st_output, ResolucionesJudicialesExtraidas):
+      return {"extracted_rulings": st_output.listado}
 
-    return Command(
+    return dispatch_error(
+      config=config,
+      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`"),
       goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node=config["metadata"].get("langgraph_node", "unknown"),
-            error_msg=f"LLM output is {type(output)}, not `ResolucionesJudicialesExtraidas`",
-            exception_type="TypeError",
-          ),
-        )
-      },
     )
 
   except Exception as e:
-    return Command(
-      goto="update_parent_state",
-      update={
-        "errors": (
-          GraphError(
-            node=config["metadata"].get("langgraph_node", "unknown"),
-            error_msg=str(e),
-            exception_type=type(e).__name__,
-            traceback=traceback2str(e),
-          ),
-        )
-      },
-    )
+    return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
 def classify_resolution_nature(state: Doc2RulingsState, config: RunnableConfig):
@@ -213,35 +194,29 @@ def update_parent_state(
     Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
 
-  previous_errors: tuple[GraphError, ...] = state.errors or ()
+  previous_errors: tuple[GraphError, ...] = state.errors or tuple()
   if not state.parsed_document:
+    error: tuple[GraphError] = (
+      GraphError(
+        node=config["metadata"].get("langgraph_node", "unknown"),
+        error_msg="`state.parsed_document` not found.",
+        exception_type="AttributeError",
+      ),
+    )
     return Command(
-      graph=Command.PARENT,
-      update={
-        "errors": previous_errors
-        + (
-          GraphError(
-            node=config["metadata"].get("langgraph_node", "unknown"),
-            error_msg="`state.parsed_document` not found.",
-            exception_type="AttributeError",
-          ),
-        )
-      },
+      graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)}
     )
 
   if not state.extracted_rulings:
+    error: tuple[GraphError] = (
+      GraphError(
+        node=config["metadata"].get("langgraph_node", "unknown"),
+        error_msg="`state.extracted_rulings` not found.",
+        exception_type="AttributeError",
+      ),
+    )
     return Command(
-      graph=Command.PARENT,
-      update={
-        "errors": previous_errors
-        + (
-          GraphError(
-            node=config["metadata"].get("langgraph_node", "unknown"),
-            error_msg="`state.extracted_rulings` not found.",
-            exception_type="AttributeError",
-          ),
-        )
-      },
+      graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)}
     )
 
   final_result: DespachoJudicialProcesado = DespachoJudicialProcesado(

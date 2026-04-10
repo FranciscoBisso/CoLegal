@@ -32,12 +32,12 @@ if __name__ == "__main__":
     case_sensitive=False,
     choices=list(values.keys()),
     console=con,
-    prompt=f"[bold yellow]> WHICH VALUES DO YOU WANT TO SEE? ({', '.join(values.keys())})[/]",
+    prompt="[bold yellow]> WHICH VALUES DO YOU WANT TO SEE? (separate with space)[/]",
   )
 
-  for value in values2show.split(","):
+  for value in values2show.split(" "):
     rprint(
-      f"[bold {random.choice(['light_coral', 'sky_blue2', 'yellow', 'orange1', 'sea_green1'])}]{value.strip()}[/]:",
+      f"[bold {random.choice(['light_coral', 'sky_blue2', 'yellow', 'orange1', 'sea_green1'])}]{value.strip().upper()}[/]:",
       values[value.strip()],
       f"\n\n[bold cyan]{'===' * 15}[/]\n\n",
     )

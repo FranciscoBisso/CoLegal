@@ -225,7 +225,7 @@ def traceback2str(error: Exception) -> str | None:
     error (`Exception`): The exception object to process.
 
   Returns:
-    A formatted string `(filename:line)\ncode` or `None` if no traceback exists.
+    A formatted string `filename > line > code` or `None` if no traceback exists.
   """
   if not error.__traceback__:
     return None
@@ -234,13 +234,18 @@ def traceback2str(error: Exception) -> str | None:
   tb_frames: StackSummary = extract_tb(error.__traceback__, limit=1)
   tb_frame: FrameSummary = tb_frames[0]
 
-  return f"({Path(tb_frame.filename).name}:{tb_frame.lineno})\n{tb_frame.line}"
+  return f"{Path(tb_frame.filename).name} > {tb_frame.lineno} > {tb_frame.line}"
 
 
-def write_error(
-  config: RunnableConfig, error: Exception, goto: str | None = None, graph: bool = False
+def dispatch_error(
+  config: RunnableConfig, error: Exception, goto: str | None = None, graph: str | None = None
 ) -> Command:
-  """Generates standardized errors with forensic context.
+  """Creates a LangGraph `Command` to report a standardized error with forensic context.
+
+  This utility centralizes error reporting across the system, ensuring that all failures
+  are captured with consistent metadata (tracebacks, originating node) for later
+  forensic analysis. It returns a `Command` object that updates the 'errors' key
+  in the graph state and orchestrates the transition to a fallback or terminal node.
 
   Args:
     config (`RunnableConfig`): Configuration for a `Runnable`.
@@ -250,10 +255,14 @@ def write_error(
       - Sequence of node names to navigate to next
       - `Send` object (to execute a node with the input provided)
       - Sequence of `Send` objects
-    graph (`bool`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
+    graph (`str | None`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
 
   Returns:
-    A `Command` to update errors and send messages to nodes.
+    A `Command` configured to update the state with a new `GraphError` and navigate to the specified `goto` node.
+
+  Raises:
+    KeyError: If `config` does not contain a `metadata` dictionary.
+    ValueError: If `error` is not a valid `Exception` object.
   """
   if not config.get("metadata"):
     raise KeyError("❌ Missing `config['metadata']`.")
@@ -264,7 +273,7 @@ def write_error(
   at_node: str = config["metadata"].get("langgraph_node", "unknown")
   exc_type: str = type(error).__name__
   msg: str = str(error)
-  tb = traceback2str(error)
+  tb: str | None = traceback2str(error)
 
   return Command(
     graph=parent_graph,
