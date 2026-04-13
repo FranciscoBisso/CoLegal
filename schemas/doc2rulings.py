@@ -55,15 +55,35 @@ class DespachoJudicialBase(BaseModel):
   )
 
 
-class ResolucionesJudicialesExtraidas(BaseModel):
-  """Esquema para la extracción de múltiples resoluciones desde un cuerpo textual.
+class SilogismoResolucionJudicial(BaseModel):
+  """Estructura silogística de una resolución judicial.
+
+  Representa el razonamiento del juez a través de sus tres componentes fundamentales.
 
   Attributes:
-    listado (list[str]): Lista de resoluciones judiciales aisladas como cadenas de texto individuales.
+    plataforma_juridica (str): La norma jurídica aplicable (leyes, jurisprudencia, doctrina, etc.).
+    plataforma_factica (str): Los hechos del caso concreto y/o actos procesales bajo análisis.
+    conclusion (str): La decisión (resolución) final del asunto.
   """
 
-  listado: list[str] = Field(
-    description="Lista de resoluciones judiciales extraídas del cuerpo de un despacho judicial."
+  plataforma_juridica: str = Field(
+    description="La norma jurídica aplicable (leyes, jurisprudencia, doctrina, etc.) que sirve de fundamento."
+  )
+  plataforma_factica: str = Field(
+    description="Los hechos del caso concreto y/o actos procesales que se analizan bajo la norma."
+  )
+  conclusion: str = Field(description="La decisión (resolución) final o mandato que se desprende.")
+
+
+class ResolucionesJudicialesExtraidas(BaseModel):
+  """Esquema para la extracción de múltiples resoluciones silogísticas.
+
+  Attributes:
+    listado (list[SilogismoResolucionJudicial]): Lista de resoluciones estructuradas silogísticamente.
+  """
+
+  listado: list[SilogismoResolucionJudicial] = Field(
+    description="Lista de resoluciones judiciales estructuradas según el silogismo judicial."
   )
 
 
@@ -74,12 +94,11 @@ class DespachoJudicialProcesado(DespachoJudicialBase):
 
   Attributes:
     metadatos (dict): Metadatos del pdf.
-    resoluciones_extraidas (list[str]): Lista definitiva de las resoluciones detectadas en el despacho judicial.
-
+    resoluciones_extraidas (list[SilogismoResolucionJudicial]): Lista definitiva de las resoluciones detectadas.
   """
 
   metadatos: dict = Field(default_factory=dict, description="Metadatos del pdf.")
-  resoluciones_extraidas: list[str] = Field(
+  resoluciones_extraidas: list[SilogismoResolucionJudicial] = Field(
     description="Lista definitiva de las resoluciones detectadas en el despacho judicial."
   )
 
@@ -93,7 +112,7 @@ class Doc2RulingsState(BaseModel):
   Attributes:
     document (Document): The source document containing the text to be parsed.
     errors (tuple[GraphError, ...] | None): A tuple of errors managed via the `merge_tuples` reducer.
-    extracted_rulings (list[str] | None): A list of the latest identified resolution strings.
+    extracted_rulings (list[SilogismoResolucionJudicial] | None): A list of the latest identified resolutions.
     parsed_document (DespachoJudicialBase | None): The judicial finding structured into its core parts (metadata and body).
   """
 
@@ -104,7 +123,7 @@ class Doc2RulingsState(BaseModel):
     default=None,
     description="The collection of errors encountered during graph execution. Default value is `None`.",
   )
-  extracted_rulings: list[str] | None = Field(
+  extracted_rulings: list[SilogismoResolucionJudicial] | None = Field(
     default=None,
     description="A list of extracted court rulings from the document. Default value is `None`.",
   )

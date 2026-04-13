@@ -28,16 +28,16 @@ if __name__ == "__main__":
   values: dict[str, Any] | Any = snapshot.values
   # rprint(f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", values)
 
-  values2show: str = ask(
-    case_sensitive=False,
-    choices=list(values.keys()),
-    console=con,
-    prompt="[bold yellow]> WHICH VALUES DO YOU WANT TO SEE? (separate with space)[/]",
-  )
-
-  for value in values2show.split(" "):
-    rprint(
-      f"[bold {random.choice(['light_coral', 'sky_blue2', 'yellow', 'orange1', 'sea_green1'])}]{value.strip().upper()}[/]:",
-      values[value.strip()],
-      f"\n\n[bold cyan]{'===' * 15}[/]\n\n",
+  for key in list(values.keys()):
+    answer: str = ask(
+      case_sensitive=False,
+      choices=["y", "n"],
+      console=con,
+      prompt=f"\n\n[bold yellow]> DO YOU WANT TO SEE {key.upper()}? (y/n)[/]",
     )
+    if answer.lower() == "y":
+      rprint(
+        f"[bold {random.choice(['light_coral', 'sky_blue2', 'orange1', 'sea_green1'])}]{key.upper()}[/]:",
+        values[key],
+        f"\n\n[bold cyan]{'===' * 15}[/]",
+      )

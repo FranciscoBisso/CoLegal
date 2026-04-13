@@ -21,6 +21,7 @@ from schemas.doc2rulings import (
   DespachoJudicialProcesado,
   Doc2RulingsState,
   ResolucionesJudicialesExtraidas,
+  SilogismoResolucionJudicial,
 )
 from schemas.shared import GraphError, merge_tuples
 from utils.helpers import CWD, dispatch_error, load_md_file, select_llm
@@ -29,9 +30,10 @@ from utils.rich import rprint
 prompts: Path = CWD / "prompts"
 EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolution.md")
 
+
 load_dotenv()
-parser = select_llm("kimik2")
-extractor = select_llm("gpt20")
+parser = select_llm("gpt120")
+extractor = select_llm("llama33")
 
 
 def parse_ruling(
@@ -77,10 +79,11 @@ def parse_ruling(
 
 def extract_court_resolutions(
   state: Doc2RulingsState, config: RunnableConfig
-) -> Command | dict[Literal["extracted_rulings"], ResolucionesJudicialesExtraidas]:
+) -> Command | dict[Literal["extracted_rulings"], list[SilogismoResolucionJudicial]]:
   """Identifies and extracts individual resolutions from the parsed document body.
 
-  Uses a specialized prompt and a structured LLM to isolate specific judicial decisions within the text.
+  Uses a specialized prompt and a structured LLM to isolate specific judicial decisions within the text,
+  following a syllogistic structure (plataforma_juridica, plataforma_factica, conclusion).
   If the prerequisite `parsed_document` is missing or extraction fails, it redirects to the `update_parent_state` node.
 
   Args:
@@ -144,9 +147,14 @@ def review_court_resolutions_extraction(
 
   try:
     md_path: Path = prompts / "review_extraction.md"
+    # Format the silogistic resolutions for review
+    input_text = "\n\n".join([
+      f"Norma: {r.plataforma_juridica}\nHechos: {r.plataforma_factica}\nDecisión: {r.conclusion}"
+      for r in state.extracted_rulings
+    ])
     prompt: list[AnyMessage] = [
       SystemMessage(content=load_md_file(md_path)),
-      HumanMessage(content="\n\n".join(state.extracted_rulings)),
+      HumanMessage(content=input_text),
     ]
     st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
       ResolucionesJudicialesExtraidas
