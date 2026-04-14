@@ -75,7 +75,7 @@ class SilogismoJuridico(BaseModel):
   conclusion: str = Field(description="La decisión (resolución) final o mandato que se desprende.")
 
 
-class ResolucionesJudicialesExtraidas(BaseModel):
+class ResolucionesExtraidas(BaseModel):
   """Esquema para la extracción de múltiples resoluciones silogísticas.
 
   Attributes:

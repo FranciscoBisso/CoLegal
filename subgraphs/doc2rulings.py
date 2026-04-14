@@ -20,7 +20,7 @@ from schemas.doc2rulings import (
   DespachoJudicialBase,
   DespachoJudicialProcesado,
   Doc2RulingsState,
-  ResolucionesJudicialesExtraidas,
+  ResolucionesExtraidas,
   SilogismoJuridico,
 )
 from schemas.shared import GraphError, merge_tuples
@@ -103,21 +103,19 @@ def extract_court_resolutions(
   try:
     rprint(f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
     prompt: list[AnyMessage] = [
-      SystemMessage(
-        EXTRACT_COURT_RESOLUTIONS.format(output_schema="ResolucionesJudicialesExtraidas")
-      ),
+      SystemMessage(EXTRACT_COURT_RESOLUTIONS.format(output_schema="ResolucionesExtraidas")),
       HumanMessage(f"\n\n---\n\n{state.parsed_document.textual}\n\n---"),
     ]
 
-    st_llm: Runnable = extractor.with_structured_output(ResolucionesJudicialesExtraidas)
+    st_llm: Runnable = extractor.with_structured_output(ResolucionesExtraidas)
     st_output = st_llm.invoke(prompt)
 
-    if isinstance(st_output, ResolucionesJudicialesExtraidas):
+    if isinstance(st_output, ResolucionesExtraidas):
       return {"extracted_rulings": st_output.listado}
 
     return dispatch_error(
       config=config,
-      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`"),
+      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesExtraidas`"),
       goto="update_parent_state",
     )
 
@@ -155,17 +153,15 @@ def review_court_resolutions_extraction(
       SystemMessage(content=load_md_file(md_path)),
       HumanMessage(content=input_text),
     ]
-    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(
-      ResolucionesJudicialesExtraidas
-    )
+    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(ResolucionesExtraidas)
     st_output = st_llm.invoke(prompt)
 
-    if isinstance(st_output, ResolucionesJudicialesExtraidas):
+    if isinstance(st_output, ResolucionesExtraidas):
       return {"extracted_rulings": st_output.listado}
 
     return dispatch_error(
       config=config,
-      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesJudicialesExtraidas`"),
+      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesExtraidas`"),
       goto="update_parent_state",
     )
 
