@@ -21,7 +21,7 @@ from schemas.doc2rulings import (
   DespachoJudicialProcesado,
   Doc2RulingsState,
   ResolucionesJudicialesExtraidas,
-  SilogismoResolucionJudicial,
+  SilogismoJuridico,
 )
 from schemas.shared import GraphError, merge_tuples
 from utils.helpers import CWD, dispatch_error, load_md_file, select_llm
@@ -32,8 +32,8 @@ EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolutio
 
 
 load_dotenv()
-parser = select_llm("gpt120")
-extractor = select_llm("llama33")
+parser = select_llm("llama33")
+extractor = select_llm("gmn25flash")
 
 
 def parse_ruling(
@@ -79,7 +79,7 @@ def parse_ruling(
 
 def extract_court_resolutions(
   state: Doc2RulingsState, config: RunnableConfig
-) -> Command | dict[Literal["extracted_rulings"], list[SilogismoResolucionJudicial]]:
+) -> Command | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
   """Identifies and extracts individual resolutions from the parsed document body.
 
   Uses a specialized prompt and a structured LLM to isolate specific judicial decisions within the text,
@@ -147,7 +147,6 @@ def review_court_resolutions_extraction(
 
   try:
     md_path: Path = prompts / "review_extraction.md"
-    # Format the silogistic resolutions for review
     input_text = "\n\n".join([
       f"Norma: {r.plataforma_juridica}\nHechos: {r.plataforma_factica}\nDecisión: {r.conclusion}"
       for r in state.extracted_rulings
