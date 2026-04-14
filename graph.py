@@ -41,7 +41,12 @@ def send_to_pdf2doc(state: GraphState, config: RunnableConfig) -> list[Send] | C
     A list of `Send` objects targeting the `pdf2doc` node, or a `Command` for errors (`GraphError`).
   """
   try:
-    files: list[FileMetadata] = find_files(state.dir_path)[2:4]
+    # files: list[FileMetadata] = find_files(state.dir_path)
+    files: list[FileMetadata] = [
+      f
+      for f in find_files(state.dir_path)
+      if f.name == "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
+    ]
     return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
 
   except Exception as e:

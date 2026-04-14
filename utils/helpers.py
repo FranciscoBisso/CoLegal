@@ -31,7 +31,7 @@ type LLM = Literal[
 
 # PATHS
 CWD: Path = Path(__file__).cwd()
-PDF_DIR: Path = CWD / "sample_notifications"
+PDF_DIR: Path = CWD / "pdf"
 PDF_FILE: Path = PDF_DIR / "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
 
 
@@ -274,11 +274,16 @@ def dispatch_error(
   exc_type: str = type(error).__name__
   msg: str = str(error)
   tb: str | None = traceback2str(error)
+  thread_id: str = config["metadata"].get("thread_id", "unknown")
 
   return Command(
     graph=parent_graph,
     goto=goto,
     update={
-      "errors": (GraphError(node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb),)
+      "errors": (
+        GraphError(
+          node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb, thread_id=thread_id
+        ),
+      )
     },
   )

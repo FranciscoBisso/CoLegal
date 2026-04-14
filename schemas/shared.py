@@ -23,12 +23,14 @@ class GraphError(NamedTuple):
   """Standardized error structure for graph and node failures.
 
   Attributes:
+    thread_id (`str`): The thread ID of the graph.
     node (`str`): The name of the node where the failure was caught.
     error_msg (`str`): A descriptive message or traceback of the error.
     exception_type (`str`): The Python exception class name (e.g., 'ValueError').
     traceback (`str | None`): The full traceback if captured.
   """
 
+  thread_id: str
   node: str
   error_msg: str
   exception_type: str = "UnknownError"

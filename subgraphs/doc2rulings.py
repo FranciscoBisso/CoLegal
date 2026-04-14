@@ -209,6 +209,7 @@ def update_parent_state(
         node=config["metadata"].get("langgraph_node", "unknown"),
         error_msg="`state.parsed_document` not found.",
         exception_type="AttributeError",
+        thread_id=config["metadata"].get("thread_id", "unknown"),
       ),
     )
     return Command(
@@ -221,6 +222,7 @@ def update_parent_state(
         node=config["metadata"].get("langgraph_node", "unknown"),
         error_msg="`state.extracted_rulings` not found.",
         exception_type="AttributeError",
+        thread_id=config["metadata"].get("thread_id", "unknown"),
       ),
     )
     return Command(

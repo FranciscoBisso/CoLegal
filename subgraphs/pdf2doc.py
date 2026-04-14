@@ -46,11 +46,10 @@ def load_with_pymupdf4llm(
       - `"errors"` (optional): A tuple of `GraphError` if extraction failed.
   """
 
-  rprint(
-    f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
-  )
-
   try:
+    rprint(
+      f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
+    )
     with pymupdf.open(str(state.file_metadata.path)) as pymu_doc:
       # Handle potential None metadata and ensure it's a mapping for unpacking
       metadata: dict[str, str | Path | None] = {
@@ -82,6 +81,7 @@ def load_with_pymupdf4llm(
               node=config["metadata"].get("langgraph_node", "unknown"),
               error_msg=f"PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
               exception_type="ValueError",
+              thread_id=config["metadata"].get("thread_id", "unknown"),
             ),
           ),
           "status": ConversionStatus.PENDING,
@@ -98,6 +98,7 @@ def load_with_pymupdf4llm(
             node=config["metadata"].get("langgraph_node", "unknown"),
             error_msg=f"PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
             exception_type="ValueError",
+            thread_id=config["metadata"].get("thread_id", "unknown"),
           ),
         ),
         "status": ConversionStatus.PENDING,
@@ -112,6 +113,7 @@ def load_with_pymupdf4llm(
           error_msg=str(e),
           exception_type=type(e).__name__,
           traceback=traceback2str(e),
+          thread_id=config["metadata"].get("thread_id", "unknown"),
         ),
       ),
     }
@@ -151,10 +153,10 @@ def load_with_rapidocr(
       - `"errors"` (optional): A tuple of `GraphError` if OCR failed.
   """
 
-  rprint(
-    f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
-  )
   try:
+    rprint(
+      f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
+    )
     file_path = str(state.file_metadata.path)
     pages2images: list[Image] = convert_from_path(file_path, fmt="png", dpi=200)
 
@@ -179,6 +181,7 @@ def load_with_rapidocr(
           node=config["metadata"].get("langgraph_node", "unknown"),
           error_msg=f"RapidOCR failed to extract quality text for: `{state.file_metadata.name}`",
           exception_type="ValueError",
+          thread_id=config["metadata"].get("thread_id", "unknown"),
         ),
       ),
       "status": ConversionStatus.PENDING,
@@ -193,6 +196,7 @@ def load_with_rapidocr(
           error_msg=str(e),
           exception_type=type(e).__name__,
           traceback=traceback2str(e),
+          thread_id=config["metadata"].get("thread_id", "unknown"),
         ),
       ),
     }
