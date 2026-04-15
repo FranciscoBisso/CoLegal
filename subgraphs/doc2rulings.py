@@ -62,9 +62,7 @@ def parse_ruling(
 
   try:
     rprint(
-      rprint(
-        f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
-      )
+      f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
 
     st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)
