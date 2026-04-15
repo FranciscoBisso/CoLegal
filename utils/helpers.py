@@ -16,7 +16,6 @@ from schemas.shared import FileMetadata, GraphError
 type LLM = Literal[
   "gpt20",
   "gpt120",
-  "kimik2",
   "llama31",
   "llama33",
   "qwen",
@@ -173,7 +172,7 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   """Initializes and returns a specific LLM instance.
 
   Args:
-    model (LLM): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"kimik2"`, `"llama31"`, `"llama33"`, `"qwen"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`).
+    model (LLM): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"llama31"`, `"llama33"`, `"qwen"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`).
     temp (float): The temperature to use for the LLM. Defaults to `0.0`.
 
   Returns:
@@ -185,23 +184,21 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
 
   # Mapeo de modelos
   models: dict[str, tuple[str, str]] = {
-    # GROQ
-    #  OpenAI
+    # ** GROQ **
+    # OpenAI
     "gpt20": ("groq", "openai/gpt-oss-20b"),
     "gpt120": ("groq", "openai/gpt-oss-120b"),
-    #  Moonshot
-    "kimik2": ("groq", "moonshotai/kimi-k2-instruct-0905"),
-    #  Meta
+    # Meta
     "llama31": ("groq", "llama-3.1-8b-instant"),
     "llama33": ("groq", "llama-3.3-70b-versatile"),
-    #  Qwen
+    # Qwen
     "qwen": ("groq", "qwen/qwen3-32b"),
-    # GOOGLE
-    #  Gemini 2.5
+    # ** GOOGLE **
+    # Gemini 2.5
     "gmn25flash": ("google", "gemini-2.5-flash"),
     "gmn25lite": ("google", "gemini-2.5-flash-lite"),
     "gmn25pro": ("google", "gemini-2.5-pro"),
-    #  Gemini 3
+    # Gemini 3
     "gmn3flash": ("google", "gemini-3-flash-preview"),
     "gmn31lite": ("google", "gemini-3.1-flash-lite-preview"),
     "gmn31pro": ("google", "gemini-3.1-pro-preview"),
@@ -215,6 +212,7 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
 
   if provider == "groq":
     return ChatGroq(model=model_name, temperature=temp)
+
   return ChatGoogleGenerativeAI(model=model_name, temperature=temp)
 
 
