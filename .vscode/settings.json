@@ -36,6 +36,7 @@
     "notificacion",
     "notset",
     "onnxruntime",
+    "pydantic",
     "pymu",
     "pymupdf",
     "pyzmq",

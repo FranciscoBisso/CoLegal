@@ -4,12 +4,12 @@ This module defines the Pydantic structures used for structured information extr
 """
 
 import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from langchain_core.documents import Document
 from pydantic import BaseModel, Field
 
-from schemas.shared import GraphError, merge_tuples
+from schemas.shared import GraphError, merge_lists, merge_tuples
 
 
 # SCHEMAS
@@ -87,19 +87,34 @@ class ResolucionesExtraidas(BaseModel):
   )
 
 
+class ResolucionClasificada(SilogismoJuridico):
+  """Representación de una resolución judicial clasificada.
+
+  Attributes:
+    especie (Literal["Providencia simple", "Sentencia interlocutoria", "Sentencia homologatoria", "Sentencia definitiva"]): Especie de resolución judicial según el régimen procesal nacional.
+  """
+
+  especie: Literal[
+    "Providencia simple",
+    "Sentencia interlocutoria",
+    "Sentencia homologatoria",
+    "Sentencia definitiva",
+  ]
+
+
 class DespachoJudicialProcesado(DespachoJudicialBase):
   """Modelo consolidado de un despacho judicial tras su análisis completo.
 
-  Hereda de `DespachoJudicialBase` y añade los campos `metadatos` y `resoluciones_extraidas`.
+  Hereda de `DespachoJudicialBase` y añade los campos: `metadatos` y `resoluciones`.
 
   Attributes:
     metadatos (dict): Metadatos del pdf.
-    resoluciones_extraidas (list[SilogismoJuridico]): Lista definitiva de las resoluciones detectadas.
+    resoluciones (list[SilogismoJuridico]): Lista definitiva de las resoluciones detectadas y clasificadas en el despacho judicial.
   """
 
   metadatos: dict = Field(default_factory=dict, description="Metadatos del pdf.")
-  resoluciones_extraidas: list[SilogismoJuridico] = Field(
-    description="Lista definitiva de las resoluciones detectadas en el despacho judicial."
+  resoluciones: list[ResolucionClasificada] = Field(
+    description="Lista definitiva de las resoluciones detectadas y clasificadas en el despacho judicial."
   )
 
 
@@ -111,11 +126,15 @@ class Doc2RulingsState(BaseModel):
 
   Attributes:
     document (Document): The source document containing the text to be parsed.
-    errors (tuple[GraphError, ...] | None): A tuple of errors managed via the `merge_tuples` reducer.
-    extracted_rulings (list[SilogismoJuridico] | None): A list of the latest identified resolutions.
-    parsed_document (DespachoJudicialBase | None): The judicial finding structured into its core parts (metadata and body).
+    errors (tuple[GraphError, ...] | None): A tuple of errors managed via the `merge_tuples` reducer. Default value is `None`.
+    extracted_rulings (list[SilogismoJuridico] | None): A list of the identified court orders in a court ruling. Default value is `None`.
+    parsed_document (DespachoJudicialBase | None): The document parsed into its constituent parts: metadata & textual. Default value is `None`.
   """
 
+  classified_rulings: Annotated[list[ResolucionClasificada] | None, merge_lists] = Field(
+    default=None,
+    description="A list of the identified court orders in a court ruling. Default value is `None`.",
+  )
   document: Document = Field(
     description="The document that contains the text of the court rulings."
   )
@@ -125,9 +144,9 @@ class Doc2RulingsState(BaseModel):
   )
   extracted_rulings: list[SilogismoJuridico] | None = Field(
     default=None,
-    description="A list of extracted court rulings from the document. Default value is `None`.",
+    description="A list of the identified court orders in a court ruling. Default value is `None`.",
   )
   parsed_document: DespachoJudicialBase | None = Field(
     default=None,
-    description="The document parsed into its constituent parts: metadata & body. Default value is `None`.",
+    description="The document parsed into its constituent parts: metadata & textual. Default value is `None`.",
   )

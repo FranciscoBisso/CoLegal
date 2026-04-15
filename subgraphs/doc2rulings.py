@@ -1,7 +1,6 @@
 """Subgraph for parsing court extracted_rulings.
 
-This module contains the logic for processing individual court documents,
-extracting relevant legal resolutions, and classifying their nature.
+This module contains the logic for processing individual court documents, extracting relevant legal resolutions, and classifying their nature.
 """
 
 from pathlib import Path
@@ -13,13 +12,14 @@ from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Checkpointer, Command
+from langgraph.types import Checkpointer, Command, Send
 from rich.markdown import Markdown
 
 from schemas.doc2rulings import (
   DespachoJudicialBase,
   DespachoJudicialProcesado,
   Doc2RulingsState,
+  ResolucionClasificada,
   ResolucionesExtraidas,
   SilogismoJuridico,
 )
@@ -28,12 +28,14 @@ from utils.helpers import CWD, dispatch_error, load_md_file, select_llm
 from utils.rich import rprint
 
 prompts: Path = CWD / "prompts"
-EXTRACT_COURT_RESOLUTIONS: str = load_md_file(prompts / "extract_court_resolution.md")
+CLASSIFY: str = load_md_file(prompts / "classify_court_resolution.md")
+EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
 
 
 load_dotenv()
 parser = select_llm("llama33")
 extractor = select_llm("gmn25flash")
+classifier = select_llm("gpt120")
 
 
 def parse_ruling(
@@ -77,7 +79,7 @@ def parse_ruling(
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def extract_court_resolutions(
+def extract_court_rulings(
   state: Doc2RulingsState, config: RunnableConfig
 ) -> Command | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
   """Identifies and extracts individual resolutions from the parsed document body.
@@ -103,7 +105,7 @@ def extract_court_resolutions(
   try:
     rprint(f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
     prompt: list[AnyMessage] = [
-      SystemMessage(EXTRACT_COURT_RESOLUTIONS.format(output_schema="ResolucionesExtraidas")),
+      SystemMessage(EXTRACT.format(output_schema="ResolucionesExtraidas")),
       HumanMessage(f"\n\n---\n\n{state.parsed_document.textual}\n\n---"),
     ]
 
@@ -123,18 +125,14 @@ def extract_court_resolutions(
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def review_court_resolutions_extraction(
-  state: Doc2RulingsState, config: RunnableConfig
-) -> dict[Literal["extracted_rulings"], DespachoJudicialBase] | Command:
-  """Reviews and refines the LLM-extracted court resolutions for quality.
-
-  Provides a double-check mechanism to ensure that the isolated resolutions are complete and correctly formatted according to legal standards.
+def map2classification(state: Doc2RulingsState, config: RunnableConfig) -> Command | list[Send]:
+  """Triggers parallel classification of extracted court rulings.
 
   Args:
-    state: The current subgraph state containing the `extracted_rulings` list.
+    state: The current subgraph state containing the extracted rulings.
 
   Returns:
-    A dictionary updating `extracted_rulings` or a `Command` to handle errors.
+    A list of `Send` objects targeting the `classify_court_ruling` node, or a `Command` for errors (`GraphError`).
   """
   if not state.extracted_rulings:
     return dispatch_error(
@@ -142,43 +140,40 @@ def review_court_resolutions_extraction(
       error=AttributeError("Missing `state.extracted_rulings`"),
       goto="update_parent_state",
     )
+  return [Send(node="classify_court_ruling", arg=ruling) for ruling in state.extracted_rulings]
+
+
+def classify_court_ruling(
+  state: SilogismoJuridico, config: RunnableConfig
+) -> Command | dict[Literal["classified_rulings"], list[ResolucionClasificada]]:
+  """Analyzes and categorizes the legal nature of an extracted court ruling.
+
+  Args:
+    state: a `SilogismoJuridico` instance.
+
+  Returns:
+    A dictionary updating `classified_rulings` or a `Command` to handle errors.
+  """
 
   try:
-    md_path: Path = prompts / "review_extraction.md"
-    input_text = "\n\n".join([
-      f"Norma: {r.plataforma_juridica}\nHechos: {r.plataforma_factica}\nDecisión: {r.conclusion}"
-      for r in state.extracted_rulings
-    ])
+    rprint("[bold medium_purple1]🏷️  Classifying rulings...[/]")
     prompt: list[AnyMessage] = [
-      SystemMessage(content=load_md_file(md_path)),
-      HumanMessage(content=input_text),
+      SystemMessage(CLASSIFY.format(output_schema="ResolucionClasificada")),
+      HumanMessage(f"\n\n---\n\n```python\n{state}\n```\n\n---"),
     ]
-    st_llm: Runnable = select_llm("gmn25flash").with_structured_output(ResolucionesExtraidas)
+    st_llm: Runnable = classifier.with_structured_output(ResolucionClasificada)
     st_output = st_llm.invoke(prompt)
 
-    if isinstance(st_output, ResolucionesExtraidas):
-      return {"extracted_rulings": st_output.listado}
+    if isinstance(st_output, ResolucionClasificada):
+      return {"classified_rulings": [st_output]}
 
     return dispatch_error(
       config=config,
-      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesExtraidas`"),
+      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionClasificada`"),
       goto="update_parent_state",
     )
-
   except Exception as e:
     return dispatch_error(config=config, error=e, goto="update_parent_state")
-
-
-def classify_resolution_nature(state: Doc2RulingsState, config: RunnableConfig):
-  """Analyzes and categorizes the legal nature of each extracted resolution.
-
-  Determines if a resolution is procedural, substantive, or administrative,
-  adding an extra layer of semantic classification for the RAG system.
-
-  Args:
-    state: The current subgraph state containing the processed resolutions.
-  """
-  pass
 
 
 def update_parent_state(
@@ -211,11 +206,11 @@ def update_parent_state(
       graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)}
     )
 
-  if not state.extracted_rulings:
+  if not state.classified_rulings:
     error: tuple[GraphError] = (
       GraphError(
         node=config["metadata"].get("langgraph_node", "unknown"),
-        error_msg="`state.extracted_rulings` not found.",
+        error_msg="`state.classified_rulings` not found.",
         exception_type="AttributeError",
         thread_id=config["metadata"].get("thread_id", "unknown"),
       ),
@@ -227,7 +222,7 @@ def update_parent_state(
   final_result: DespachoJudicialProcesado = DespachoJudicialProcesado(
     metadatos=state.document.metadata,
     **state.parsed_document.model_dump(),
-    resoluciones_extraidas=state.extracted_rulings,
+    resoluciones=state.classified_rulings,
   )
 
   return Command(
@@ -249,19 +244,18 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
 
   # Nodes
   graph.add_node(parse_ruling)
-  graph.add_node(extract_court_resolutions)
-  graph.add_node(review_court_resolutions_extraction)
-  graph.add_node(classify_resolution_nature)
-  graph.add_node(update_parent_state)
+  graph.add_node(extract_court_rulings)
+  graph.add_node(map2classification)
+  graph.add_node(classify_court_ruling)
+  graph.add_node(update_parent_state, defer=True)
 
   # Edges
   graph.add_edge(START, "parse_ruling")
-  graph.add_edge("parse_ruling", "extract_court_resolutions")
-  # graph.add_edge("extract_court_resolutions", "review_court_resolutions_extraction")
-  # graph.add_edge("review_court_resolutions_extraction", "classify_resolution_nature")
-  # graph.add_edge("classify_resolution_nature", "update_parent_state")
-  # graph.add_edge("update_parent_state", END)
-  graph.add_edge("extract_court_resolutions", "update_parent_state")
+  graph.add_edge("parse_ruling", "extract_court_rulings")
+  graph.add_conditional_edges(
+    source="extract_court_rulings", path=map2classification, path_map=["classify_court_ruling"]
+  )
+  graph.add_edge("classify_court_ruling", "update_parent_state")
   graph.add_edge("update_parent_state", END)
 
   # Compile
@@ -269,4 +263,6 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
 
 
 if __name__ == "__main__":
-  rprint(Markdown(EXTRACT_COURT_RESOLUTIONS))
+  rprint("[bold sea_green1]EXTRACT:[/]", Markdown(EXTRACT))
+  rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n")
+  rprint("[bold medium_purple1]CLASSIFY:[/]", Markdown(CLASSIFY))

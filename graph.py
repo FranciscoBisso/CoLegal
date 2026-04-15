@@ -1,8 +1,6 @@
 """Main orchestrator for the notification management system.
 
-This module coordinates the entire workflow, from loading and parsing PDF files
-(via parallel or sequential parsers) to extracting and classifying judicial
-resolutions using the notifications manager.
+This module coordinates the entire workflow, from loading and parsing PDF files (via parallel or sequential parsers) to extracting and classifying judicial resolutions using the notifications manager.
 """
 
 from typing import Never

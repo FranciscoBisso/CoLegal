@@ -1,8 +1,7 @@
 """Sequential PDF processing module using PyMuPDF4LLM and RapidOCR.
 
 This module defines a LangGraph-based workflow for loading PDF documents sequentially.
-It first attempts to extract text using PyMuPDF4LLM. If the extraction is
-deemed corrupt or insufficient, it falls back to OCR using RapidOCR.
+It first attempts to extract text using PyMuPDF4LLM. If the extraction is deemed corrupt or insufficient, it falls back to OCR using RapidOCR.
 """
 
 from pathlib import Path
