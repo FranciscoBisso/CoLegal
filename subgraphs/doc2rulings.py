@@ -61,7 +61,11 @@ def parse_ruling(
     )
 
   try:
-    rprint(f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata['title']}[/]")
+    rprint(
+      rprint(
+        f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
+      )
+    )
 
     st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)
     st_output = st_llm.invoke(state.document.page_content)
@@ -103,7 +107,9 @@ def extract_court_rulings(
     )
 
   try:
-    rprint(f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata['title']}[/]")
+    rprint(
+      f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
+    )
     prompt: list[AnyMessage] = [
       SystemMessage(EXTRACT.format(output_schema="ResolucionesExtraidas")),
       HumanMessage(f"\n\n---\n\n{state.parsed_document.textual}\n\n---"),
@@ -176,9 +182,7 @@ def classify_court_ruling(
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def update_parent_state(
-  state: Doc2RulingsState, config: RunnableConfig
-) -> dict[Literal["court_orders", "errors"], list[DespachoJudicialProcesado] | tuple[GraphError]]:
+def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Command:
   """Propagates the processed ruling results back to the parent graph.
 
   Consolidates the parsed metadata and the extracted resolutions into a `DespachoJudicialProcesado` object.

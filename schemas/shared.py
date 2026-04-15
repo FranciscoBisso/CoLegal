@@ -16,7 +16,7 @@ class FileMetadata(BaseModel):
   """
 
   name: str = Field(description="The name of the file.")
-  path: Path = Field(description="The complete path to the file.")
+  path: Path = Field(description="The absolute path to the file.")
 
 
 class GraphError(NamedTuple):

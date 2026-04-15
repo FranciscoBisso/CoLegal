@@ -33,7 +33,7 @@ class PDF2DocState(BaseModel):
   This schema manages the lifecycle of a single PDF file as it moves through the extraction and validation nodes.
 
   Attributes:
-    document (`Document | None`): The langChain document object containing the extracted text.
+    document (`Document | None`): The LangChain document object containing the extracted text.
     errors (`tuple[GraphError, ...] | None`): A tuple of errors managed via the `merge_tuples` reducer.
     file_metadata (`FileMetadata`): Information about the source file (name, path).
     status (`ConversionStatus`): The current conversion status: PENDING or SUCCESS.

@@ -109,7 +109,7 @@ class DespachoJudicialProcesado(DespachoJudicialBase):
 
   Attributes:
     metadatos (dict): Metadatos del pdf.
-    resoluciones (list[SilogismoJuridico]): Lista definitiva de las resoluciones detectadas y clasificadas en el despacho judicial.
+    resoluciones (list[ResolucionClasificada]): Lista definitiva de las resoluciones detectadas y clasificadas en el despacho judicial.
   """
 
   metadatos: dict = Field(default_factory=dict, description="Metadatos del pdf.")
@@ -125,6 +125,7 @@ class Doc2RulingsState(BaseModel):
   Manages the document context as it progresses from raw text to structured metadata and finally to isolated judicial resolutions.
 
   Attributes:
+    classified_rulings (list[ResolucionClasificada] | None): A list of the identified court orders in a court ruling, managed via the `merge_lists` reducer. Default value is `None`.
     document (Document): The source document containing the text to be parsed.
     errors (tuple[GraphError, ...] | None): A tuple of errors managed via the `merge_tuples` reducer. Default value is `None`.
     extracted_rulings (list[SilogismoJuridico] | None): A list of the identified court orders in a court ruling. Default value is `None`.

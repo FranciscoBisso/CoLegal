@@ -73,7 +73,7 @@ def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadat
 
   # CHECK IF FILES WERE FOUND
   if not files_metadata:
-    raise ValueError(
+    raise FileNotFoundError(
       f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path})."
     )
 
@@ -144,6 +144,7 @@ def validate_content(text: str, keywords: list[str]) -> bool:
 
   Args:
     text: The extracted text to validate.
+    keywords: List of keywords to search for (case-insensitive)
 
   Returns:
     `True` if text is not corrupt and contains at least one keyword.
@@ -152,7 +153,7 @@ def validate_content(text: str, keywords: list[str]) -> bool:
     return False
 
   lowered_txt: str = text.lower()
-  return any(word in lowered_txt for word in keywords)
+  return any(word.lower() in lowered_txt for word in keywords)
 
 
 def load_md_file(path2md: Path) -> str:
@@ -206,7 +207,8 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
 
   selected: str = model.lower().strip()
 
-  assert selected in models, f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m"
+  if selected not in models:
+    raise ValueError(f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m")
 
   provider, model_name = models[selected]
 
@@ -228,7 +230,6 @@ def traceback2str(error: Exception) -> str | None:
   if not error.__traceback__:
     return None
 
-  # Extract frames and filter structurally
   tb_frames: StackSummary = extract_tb(error.__traceback__, limit=1)
   tb_frame: FrameSummary = tb_frames[0]
 
@@ -240,10 +241,8 @@ def dispatch_error(
 ) -> Command:
   """Creates a LangGraph `Command` to report a standardized error with forensic context.
 
-  This utility centralizes error reporting across the system, ensuring that all failures
-  are captured with consistent metadata (tracebacks, originating node) for later
-  forensic analysis. It returns a `Command` object that updates the 'errors' key
-  in the graph state and orchestrates the transition to a fallback or terminal node.
+  This utility centralizes error reporting across the system, ensuring that all failures are captured with consistent metadata (tracebacks, originating node) for later forensic analysis.
+  It returns a `Command` object that updates the 'errors' key in the graph state and orchestrates the transition to a fallback or terminal node.
 
   Args:
     config (`RunnableConfig`): Configuration for a `Runnable`.

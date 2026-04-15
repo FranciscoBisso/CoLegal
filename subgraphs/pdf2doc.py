@@ -70,23 +70,6 @@ def load_with_pymupdf4llm(
 
       doc: Document = Document(metadata=metadata, page_content=extracted_txt)
 
-      return (
-        {"document": doc, "status": ConversionStatus.SUCCESS}
-        if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS)
-        else {
-          "document": doc,
-          "errors": (
-            GraphError(
-              node=config["metadata"].get("langgraph_node", "unknown"),
-              error_msg=f"PyMuPDF4LLM failed to extract quality text for: `{state.file_metadata.name}`",
-              exception_type="ValueError",
-              thread_id=config["metadata"].get("thread_id", "unknown"),
-            ),
-          ),
-          "status": ConversionStatus.PENDING,
-        }
-      )
-
       if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
         return {"document": doc, "status": ConversionStatus.SUCCESS}
 

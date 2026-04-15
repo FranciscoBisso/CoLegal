@@ -28,6 +28,9 @@ if __name__ == "__main__":
   values: dict[str, Any] | Any = snapshot.values
   # rprint(f"\n\n\n\n[bold cyan]{'===' * 15}[/]\n\n[bold sea_green1]SNAPSHOT:[/]\n", values)
 
+  if not isinstance(values, dict):
+    raise KeyError("[bold red]No values in snapshot or unexpected type[/]")
+
   for key in list(values.keys()):
     answer: str = ask(
       case_sensitive=False,
