@@ -1,92 +1,94 @@
-# ⚖️ CoLegal: Judicial Dispatch Administrator
+# ⚖️ CoLegal: Administrador de Despachos Judiciales
 
 [![Python](https://img.shields.io/badge/Python-3.13+-blue.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Framework-LangGraph-orange.svg?style=flat-square)](https://docs.langchain.com/oss/python/langgraph/overview)
 
-**High-performance intelligent system for the processing and orchestration of judicial dispatches.**
+**Sistema inteligente de alto rendimiento para el procesamiento, análisis y orquestación de despachos judiciales de la Justicia Nacional Argentina.**
 
-This project uses **LangGraph** to implement a robust data extraction workflow, designed to handle complex documents, low-quality scans, and massive parallel processing. The primary goal is to transform judicial dispatches (PDFs) into high-fidelity structured data.
-
----
-
-## 🚀 Core Capabilities
-
-The system implements an advanced pre-processing pipeline that ensures information integrity before LLM analysis:
-
-- **Parallel Orchestration (Fan-out/Fan-in)**: Processes multiple documents simultaneously, optimizing response times and leveraging provider rate limits to the fullest.
-- **Smart Parsing (Multi-strategy)**:
-  - **Level 1 (Direct)**: Structured Markdown extraction using `PyMuPDF4LLM`.
-  - **Level 2 (OCR Fallback)**: Automatic detection of corrupt or insufficient text with intelligent fallback to `RapidOCR`.
-- **Legal Quality Validation**: Heuristic filters based on valid character ratios and critical keyword detection to discard irrelevant or poorly processed content.
-- **Traceability & Checkpointing**: Full state persistence (_checkpointing_) enabling detailed audits of every step in the graph.
+Este proyecto utiliza **LangGraph** para implementar un flujo de trabajo avanzado de extracción de datos, diseñado para manejar documentos complejos, escaneos de baja calidad y procesamiento masivo en paralelo. El objetivo principal es transformar despachos judiciales (PDFs) en datos estructurados de alta fidelidad, con un enfoque específico en la dogmática jurídica procesal argentina.
 
 ---
 
-## 📂 Project Organization
+## 🚀 Capacidades Principales
+
+El sistema implementa una arquitectura sofisticada que garantiza la integridad de la información y la precisión legal:
+
+- **Orquestación en Paralelo (Fan-out/Fan-in)**: Procesa múltiples documentos simultáneamente, optimizando los tiempos de respuesta y aprovechando al máximo los límites de tasa (*rate limits*) de los proveedores de LLM.
+- **Parsing Inteligente (Estrategia Multinivel)**:
+  - **Nivel 1 (Directo)**: Extracción de Markdown estructurado mediante `PyMuPDF4LLM`.
+  - **Nivel 2 (OCR Fallback)**: Detección automática de texto corrupto o insuficiente con transición inteligente a `RapidOCR`.
+- **Estructura Silogística**: Extracción de resoluciones basada en el silogismo jurídico (Plataforma Normativa, Plataforma Fáctica y Conclusión), garantizando que el razonamiento judicial sea capturado con precisión.
+- **Clasificación Automática**: Categorización de resoluciones según el régimen procesal nacional (Providencias simples, Sentencias interlocutorias, homologatorias o definitivas).
+- **Validación de Calidad Legal**: Filtros heurísticos basados en ratios de caracteres válidos y detección de palabras clave críticas para descartar contenido irrelevante o mal procesado.
+- **Trazabilidad y Checkpointing**: Persistencia total del estado, permitiendo auditorías detalladas de cada paso en el grafo.
+
+---
+
+## 📂 Organización del Proyecto
 
 ```text
 .
-├── graph.py               # Main orchestrator (Global Orchestration)
-├── try_me.py               # Interactive entry-point with Rich visualization
-├── subgraphs/             # Encapsulated modular logic
-│   ├── pdf2doc.py         # Sub-graph: Document conversion and validation
-│   └── doc2rulings.py     # Sub-graph: Resolution and metadata extraction
-├── schemas/               # Pydantic models and state Reducers
-├── prompts/               # Markdown templates for LLMs
-├── utils/                 # Helpers, LLM configuration, and terminal UI
-└── sample_notifications/  # Repository for test documents (PDFs)
+├── graph.py               # Orquestador principal (Orquestación Global)
+├── try_me.py              # Punto de entrada interactivo con visualización Rich
+├── subgraphs/             # Lógica modular encapsulada
+│   ├── pdf2doc.py         # Sub-grafo: Conversión de documento y validación
+│   └── doc2rulings.py     # Sub-grafo: Extracción de resoluciones y metadatos
+├── schemas/               # Modelos Pydantic y Reducers de estado
+├── prompts/               # Plantillas Markdown para los LLMs
+├── utils/                 # Helpers, configuración de LLM e interfaz de terminal
+└── sample_notifications/  # Repositorio de documentos de prueba (PDFs)
 ```
 
 ---
 
-## 🛠️ Installation and Setup
+## 🛠️ Instalación y Configuración
 
-### Requirements
+### Requisitos
 
 - **Python 3.13+**
-- **[uv](https://docs.astral.sh/uv/)** (Recommended for ultra-fast dependency management).
+- **[uv](https://docs.astral.sh/uv/)** (Recomendado para una gestión de dependencias ultra-rápida).
 
-### Configuration
+### Configuración
 
 ```bash
-# 1. Clone and enter the repository
-git clone https://github.com/francisco-bisso/administrador_de_notificaciones.git
-cd administrador_de_notificaciones
+# 1. Clonar y entrar al repositorio
+git clone https://github.com/francisco-bisso/CoLegal.git
+cd CoLegal
 
-# 2. Install dependencies
+# 2. Instalar dependencias
 uv sync
 
-# 3. Setup environment
+# 3. Configurar entorno
 cp .env.example .env
-# Edit .env with your GOOGLE_API_KEY or GROQ_API_KEY
+# Editar .env con tu GOOGLE_API_KEY o GROQ_API_KEY
 ```
 
 ---
 
-## 💻 Interactive Usage
+## 💻 Uso Interactivo
 
-To run the pipeline and see results in real-time with an enriched terminal interface:
+Para ejecutar el pipeline y ver los resultados en tiempo real con una interfaz enriquecida en la terminal:
 
 ```bash
 uv run try_me.py
 ```
 
-The `try_me.py` script allows you to:
+El script `try_me.py` permite:
 
-- View processed content (clean Markdown).
-- Inspect extracted judicial resolutions.
-- Review errors and graph states.
-
----
-
-## 📦 Tech Stack
-
-- **[LangGraph](https://langchain-ai.github.io/langgraph/) & [LangChain](https://www.langchain.com/)**: State graph orchestration and prompt abstraction.
-- **PDF Parsing**:
-  - **[PyMuPDF4LLM](https://pymupdf.readthedocs.io/en/latest/pymupdf4llm/index.html)**: PDF parsing optimized for LLMs.
-  - **[RapidOCR](https://rapidai.github.io/RapidOCRDocs/latest/)**: Lightweight and efficient OCR engine for fallbacks.
-- **[Rich](https://rich.readthedocs.io/en/stable/index.html)**: Terminal User Interface (TUI) for advanced visual feedback.
+- Visualizar el contenido procesado (Markdown limpio).
+- Inspeccionar las resoluciones judiciales extraídas y clasificadas.
+- Revisar errores y estados detallados del grafo.
 
 ---
 
-_Developed with a focus on technical efficiency and legal precision._
+## 📦 Stack Tecnológico
+
+- **[LangGraph](https://langchain-ai.github.io/langgraph/) & [LangChain](https://www.langchain.com/)**: Orquestación de grafos de estado y abstracción de prompts.
+- **Procesamiento de PDF**:
+  - **[PyMuPDF4LLM](https://pymupdf.readthedocs.io/en/latest/pymupdf4llm/index.html)**: Parsing de PDF optimizado para LLMs.
+  - **[RapidOCR](https://rapidai.github.io/RapidOCRDocs/latest/)**: Motor de OCR ligero y eficiente para fallbacks.
+- **[Rich](https://rich.readthedocs.io/en/stable/index.html)**: Interfaz de usuario de terminal (TUI) para feedback visual avanzado.
+
+---
+
+Desarrollado con el foco puesto en la **eficiencia técnica** y la **precisión jurídica** argentina.
