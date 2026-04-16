@@ -3,24 +3,68 @@
 [![Python](https://img.shields.io/badge/Python-3.13+-blue.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Framework-LangGraph-orange.svg?style=flat-square)](https://docs.langchain.com/oss/python/langgraph/overview)
 
-**Sistema inteligente de alto rendimiento para el procesamiento, análisis y orquestación de despachos judiciales de la Justicia Nacional Argentina.**
-
-Este proyecto utiliza **LangGraph** para implementar un flujo de trabajo avanzado de extracción de datos, diseñado para manejar documentos complejos, escaneos de baja calidad y procesamiento masivo en paralelo. El objetivo principal es transformar despachos judiciales (PDFs) en datos estructurados de alta fidelidad, con un enfoque específico en la dogmática jurídica procesal argentina.
+**CoLegal** es un sistema inteligente de alto rendimiento diseñado para la automatización y estructuración de despachos judiciales en la **Justicia Nacional Argentina**. Utilizando arquitecturas de grafos de estado (**LangGraph**), el sistema orquesta un flujo de trabajo avanzado que transforma documentos jurídicos complejos (PDFs) en activos de datos estructurados con alta fidelidad legal.
 
 ---
 
-## 🚀 Capacidades Principales
+## 🏗️ Arquitectura del Sistema
 
-El sistema implementa una arquitectura sofisticada que garantiza la integridad de la información y la precisión legal:
+El sistema opera bajo un modelo de orquestación global que coordina sub-grafos especializados mediante mecanismos de ejecución paralela (*fan-out/fan-in*):
 
-- **Orquestación en Paralelo (Fan-out/Fan-in)**: Procesa múltiples documentos simultáneamente, optimizando los tiempos de respuesta y aprovechando al máximo los límites de tasa (*rate limits*) de los proveedores de LLM.
-- **Parsing Inteligente (Estrategia Multinivel)**:
-  - **Nivel 1 (Directo)**: Extracción de Markdown estructurado mediante `PyMuPDF4LLM`.
-  - **Nivel 2 (OCR Fallback)**: Detección automática de texto corrupto o insuficiente con transición inteligente a `RapidOCR`.
-- **Estructura Silogística**: Extracción de resoluciones basada en el silogismo jurídico (Plataforma Normativa, Plataforma Fáctica y Conclusión), garantizando que el razonamiento judicial sea capturado con precisión.
-- **Clasificación Automática**: Categorización de resoluciones según el régimen procesal nacional (Providencias simples, Sentencias interlocutorias, homologatorias o definitivas).
-- **Validación de Calidad Legal**: Filtros heurísticos basados en ratios de caracteres válidos y detección de palabras clave críticas para descartar contenido irrelevante o mal procesado.
-- **Trazabilidad y Checkpointing**: Persistencia total del estado, permitiendo auditorías detalladas de cada paso en el grafo.
+```mermaid
+graph TD
+    Start((Inicio)) --> LoadPDFs[Carga masiva de PDFs]
+    LoadPDFs --> Subgraph_PDF[Sub-grafo: pdf2doc]
+    
+    subgraph Subgraph_PDF [Procesamiento de Documentos]
+        P1[PyMuPDF4LLM] -- Éxito --> Validate[Validación de Calidad]
+        P1 -- Fallo/Baja Calidad --> OCR[RapidOCR Fallback]
+        OCR --> Validate
+    end
+    
+    Validate --> Subgraph_Doc[Sub-grafo: doc2rulings]
+    
+    subgraph Subgraph_Doc [Inteligencia Legal]
+        D1[Parsing Metadatos] --> D2[Extracción Silogística]
+        D2 --> D3[Clasificación en Paralelo]
+    end
+    
+    D3 --> End((Consolidación Final))
+
+    style Subgraph_PDF fill:#f9f,stroke:#333,stroke-width:2px
+    style Subgraph_Doc fill:#bbf,stroke:#333,stroke-width:2px
+```
+
+---
+
+## 🧠 Inteligencia Legal Aplicada
+
+A diferencia de un extractor genérico, **CoLegal** está fundamentado en la dogmática procesal civil y comercial:
+
+### 1. Estrategia de Parsing Multinivel
+
+Dada la heterogeneidad de los documentos judiciales (desde escaneos antiguos hasta PDFs digitales), implementamos una estrategia híbrida:
+
+1. **Extracción Semántica**: Prioriza la estructura Markdown para mantener jerarquías de texto.
+2. **Validación Heurística**: Evalúa ratios de legibilidad y presencia de palabras clave esenciales.
+3. **Resiliencia vía OCR**: Dispara motores de visión computacional si la capa textual es corrupta.
+
+### 2. Extracción Silogística Judicial
+
+El sistema no solo extrae texto; identifica la estructura lógica detrás de cada decisión del magistrado:
+
+- **Plataforma Jurídica**: Identificación del fundamento legal.
+- **Plataforma Fáctica**: Captura de los hechos intra y extra procesales.
+- **Conclusión**: La resolución judicial expresada de forma fidedigna.
+
+### 3. Clasificación Procesal Nacional
+
+Categoriza cada resolución detectada según el régimen procesal nacional:
+
+- **Providencias simples**: Trámite e impulso procesal.
+- **Sentencias interlocutorias**: Resoluciones con sustanciación previa.
+- **Sentencias homologatorias**: Validación de acuerdos y transacciones.
+- **Sentencias definitivas**: Resolución del fondo del litigio.
 
 ---
 
@@ -28,15 +72,16 @@ El sistema implementa una arquitectura sofisticada que garantiza la integridad d
 
 ```text
 .
-├── graph.py               # Orquestador principal (Orquestación Global)
-├── try_me.py              # Punto de entrada interactivo con visualización Rich
-├── subgraphs/             # Lógica modular encapsulada
-│   ├── pdf2doc.py         # Sub-grafo: Conversión de documento y validación
-│   └── doc2rulings.py     # Sub-grafo: Extracción de resoluciones y metadatos
-├── schemas/               # Modelos Pydantic y Reducers de estado
-├── prompts/               # Plantillas Markdown para los LLMs
-├── utils/                 # Helpers, configuración de LLM e interfaz de terminal
-└── sample_notifications/  # Repositorio de documentos de prueba (PDFs)
+├── graph.py               # Orquestador principal (Grafos de Estado)
+├── try_me.py              # Interfaz de pruebas con visualización `Rich`
+├── subgraphs/             # Módulos de lógica encapsulada
+│   ├── pdf2doc.py         #   Pipeline de carga y OCR
+│   └── doc2rulings.py     #   Análisis legal y extracción estructurada
+├── schemas/               # Modelos Pydantic y lógica de reducción
+│   ├── doc2rulings.py     #   Esquemas de resoluciones y silogismos
+│   └── shared.py          #   Tipos comunes y manejo de errores
+├── prompts/               # Ingeniería de Prompts adaptada a la justicia nacional argentina.
+└── utils/                 #   Helpers técnicos e interfaz visual (TUI)
 ```
 
 ---
@@ -46,7 +91,7 @@ El sistema implementa una arquitectura sofisticada que garantiza la integridad d
 ### Requisitos
 
 - **Python 3.13+**
-- **[uv](https://docs.astral.sh/uv/)** (Recomendado para una gestión de dependencias ultra-rápida).
+- **[uv](https://docs.astral.sh/uv/)** (Gestor de paquetes).
 
 ### Configuración
 
@@ -67,7 +112,7 @@ cp .env.example .env
 
 ## 💻 Uso Interactivo
 
-Para ejecutar el pipeline y ver los resultados en tiempo real con una interfaz enriquecida en la terminal:
+Ejecuta el entorno de demostración para procesar los ejemplos incluidos en la carpeta `/pdf`:
 
 ```bash
 uv run try_me.py
