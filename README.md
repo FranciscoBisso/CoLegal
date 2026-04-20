@@ -25,7 +25,7 @@ graph TD
     Validate --> Subgraph_Doc[Sub-grafo: doc2rulings]
     
     subgraph Subgraph_Doc [Inteligencia Legal]
-        D1[Parsing Metadatos] --> D2[Extracción Silogística]
+        D1[Parsing Estructural] --> D2[Extracción Silogística]
         D2 --> D3[Clasificación en Paralelo]
     end
     
