@@ -20,9 +20,15 @@ if __name__ == "__main__":
   kickoff_state: GraphState = GraphState(dir_path=PDF_DIR)
   config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())}, tags=["parent"])
 
-  for event in graph.stream(kickoff_state, config=config, stream_mode="updates", subgraphs=True):
-    # rprint(f"{event}\n\n")
-    pass
+  for event in graph.stream(
+    kickoff_state,
+    config=config,
+    stream_mode=["updates", "custom"],
+    subgraphs=True,
+    version="v2",
+  ):
+    rprint(f"{event}\n\n")
+    # pass
 
   snapshot: StateSnapshot = graph.get_state(config, subgraphs=True)
   values: dict[str, Any] | Any = snapshot.values

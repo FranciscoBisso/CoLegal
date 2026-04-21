@@ -11,6 +11,7 @@ import pymupdf.layout  # noqa: F401
 from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
 from langchain_core.documents import Document
 from langchain_core.runnables import RunnableConfig
+from langgraph.config import get_stream_writer
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -18,6 +19,7 @@ from langgraph.types import Checkpointer, Command
 from pdf2image import convert_from_path
 from PIL.Image import Image
 from pymupdf4llm import to_markdown
+from pymupdf4llm.ocr import rapidocr_api
 
 from schemas.pdf2doc import ConversionStatus, PDF2DocState
 from schemas.shared import GraphError
@@ -25,6 +27,7 @@ from utils.helpers import clean_text, traceback2str, validate_content
 from utils.rich import rprint
 
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
+ocr_function = rapidocr_api.exec_ocr
 
 
 def load_with_pymupdf4llm(
@@ -49,6 +52,9 @@ def load_with_pymupdf4llm(
     rprint(
       f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
     )
+    writer = get_stream_writer()
+    writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
+
     with pymupdf.open(str(state.file_metadata.path)) as pymu_doc:
       # Handle potential None metadata and ensure it's a mapping for unpacking
       metadata: dict[str, str | Path | None] = {
@@ -56,7 +62,9 @@ def load_with_pymupdf4llm(
         "path": state.file_metadata.path,
       }
 
-      result: str | list[dict[str, str]] | None = to_markdown(doc=pymu_doc, show_progress=True)
+      result: str | list[dict[str, str]] | None = to_markdown(
+        doc=pymu_doc, ocr_function=ocr_function, show_progress=True
+      )
 
       match result:
         case str():
@@ -139,6 +147,9 @@ def load_with_rapidocr(
     rprint(
       f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
     )
+    writer = get_stream_writer()
+    writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
+
     file_path = str(state.file_metadata.path)
     pages2images: list[Image] = convert_from_path(file_path, fmt="png", dpi=200)
 
@@ -199,9 +210,6 @@ def update_parent_state(state: PDF2DocState, config: RunnableConfig) -> Command:
     "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"
   )
 
-  # If both extraction methods failed with exceptions, state.document might be None.
-  # We rely on the parent state's reducer (add_docs) to handle this safely (e.g., by
-  # filtering it out or handling it as an empty update).
   return Command(
     update={doc_destination: [state.document], "errors": state.errors}, graph=Command.PARENT
   )

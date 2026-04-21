@@ -9,6 +9,7 @@ from typing import Literal
 from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig
+from langgraph.config import get_stream_writer
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -27,15 +28,15 @@ from schemas.shared import GraphError, merge_tuples
 from utils.helpers import CWD, dispatch_error, load_md_file, select_llm
 from utils.rich import rprint
 
+load_dotenv()
 prompts: Path = CWD / "prompts"
 CLASSIFY: str = load_md_file(prompts / "classify_court_resolution.md")
 EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
 
 
-load_dotenv()
+classifier = select_llm("gmn3flash")
+extractor = select_llm("gpt120")
 parser = select_llm("llama33")
-extractor = select_llm("gmn25flash")
-classifier = select_llm("gpt120")
 
 
 def parse_ruling(
@@ -64,6 +65,10 @@ def parse_ruling(
     rprint(
       f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
+    writer = get_stream_writer()
+    writer({
+      "action": f"Analizando estructura de {state.document.metadata.get('title', 'untitled')}"
+    })
 
     st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)
     st_output = st_llm.invoke(state.document.page_content)
@@ -108,6 +113,11 @@ def extract_court_rulings(
     rprint(
       f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
+    writer = get_stream_writer()
+    writer({
+      "action": f"Identificando resoluciones de {state.document.metadata.get('title', 'untitled')}"
+    })
+
     prompt: list[AnyMessage] = [
       SystemMessage(EXTRACT.format(output_schema="ResolucionesExtraidas")),
       HumanMessage(f"\n\n---\n\n{state.parsed_document.textual}\n\n---"),
@@ -162,6 +172,10 @@ def map2classification(
   if not all(isinstance(r, SilogismoJuridico) for r in state.extracted_rulings):
     return "update_parent_state"
 
+  writer = get_stream_writer()
+  writer({
+    "action": f"Clasificando resoluciones ({len(state.extracted_rulings)}) de {state.document.metadata.get('title', 'untitled')}"
+  })
   return [Send(node="classify_court_ruling", arg=ruling) for ruling in state.extracted_rulings]
 
 
@@ -179,6 +193,7 @@ def classify_court_ruling(
 
   try:
     rprint("[bold medium_purple1]🏷️  Classifying rulings...[/]")
+
     prompt: list[AnyMessage] = [
       SystemMessage(CLASSIFY.format(output_schema="ResolucionClasificada")),
       HumanMessage(f"\n\n---\n\n```python\n{state}\n```\n\n---"),

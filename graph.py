@@ -7,7 +7,6 @@ from typing import Never
 
 from dotenv import load_dotenv
 from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -22,8 +21,8 @@ from utils.helpers import FileMetadata, dispatch_error, find_files
 
 load_dotenv()
 
-pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=MemorySaver())
-doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=MemorySaver())
+doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=True)
+pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=True)
 
 
 def send_to_pdf2doc(state: GraphState, config: RunnableConfig) -> list[Send] | Command:
@@ -45,6 +44,7 @@ def send_to_pdf2doc(state: GraphState, config: RunnableConfig) -> list[Send] | C
       for f in find_files(state.dir_path)
       if f.name == "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
     ]
+
     return [Send(node="pdf2doc", arg=PDF2DocState(file_metadata=file)) for file in files]
 
   except Exception as e:
