@@ -32,15 +32,25 @@ if __name__ == "__main__":
     raise KeyError("[bold red]No values in snapshot or unexpected type[/]")
 
   for key in list(values.keys()):
-    answer: str = ask(
+    ask4key: str = ask(
       case_sensitive=False,
       choices=["y", "n"],
       console=con,
-      prompt=f"\n\n[bold yellow]> DO YOU WANT TO SEE {key.upper()}? (y/n)[/]",
+      prompt=f"\n\n[bold yellow]> DO YOU WANT TO SEE {key.upper()}?[/]",
     )
-    if answer.lower() == "y":
+    if ask4key.lower() == "y":
       rprint(
         f"[bold {random.choice(['light_coral', 'sky_blue2', 'orange1', 'sea_green1'])}]{key.upper()}[/]:",
         values[key],
         f"\n\n[bold cyan]{'===' * 15}[/]",
       )
+
+  ask4snapshot: str = ask(
+    case_sensitive=False,
+    choices=["y", "n"],
+    console=con,
+    prompt="\n\n[bold yellow]> SHOW FULL SNAPSHOT?[/]",
+  )
+  if ask4snapshot.lower() == "y":
+    rprint("\n\n\n\n[bold sea_green1]SNAPSHOT:[/]", justify="center")
+    rprint(snapshot)

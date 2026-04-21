@@ -116,34 +116,52 @@ def extract_court_rulings(
     st_llm: Runnable = extractor.with_structured_output(ResolucionesExtraidas)
     st_output = st_llm.invoke(prompt)
 
-    if isinstance(st_output, ResolucionesExtraidas):
-      return {"extracted_rulings": st_output.listado}
+    if not isinstance(st_output, ResolucionesExtraidas):
+      return dispatch_error(
+        config=config,
+        error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesExtraidas`"),
+        goto="update_parent_state",
+      )
 
-    return dispatch_error(
-      config=config,
-      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionesExtraidas`"),
-      goto="update_parent_state",
-    )
+    if not st_output.listado:
+      return dispatch_error(
+        config=config,
+        error=ValueError(f"LLM output is {type(st_output)}, but field `listado` is empty."),
+        goto="update_parent_state",
+      )
+
+    if not all(isinstance(item, SilogismoJuridico) for item in st_output.listado):
+      return dispatch_error(
+        config=config,
+        error=ValueError(
+          f"LLM output is {type(st_output)}, but field `listado` contains invalid items."
+        ),
+        goto="update_parent_state",
+      )
+
+    return {"extracted_rulings": st_output.listado}
 
   except Exception as e:
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def map2classification(state: Doc2RulingsState, config: RunnableConfig) -> Command | list[Send]:
+def map2classification(
+  state: Doc2RulingsState, config: RunnableConfig
+) -> Literal["update_parent_state"] | list[Send]:
   """Triggers parallel classification of extracted court rulings.
 
   Args:
     state: The current subgraph state containing the extracted rulings.
 
   Returns:
-    A list of `Send` objects targeting the `classify_court_ruling` node, or a `Command` for errors (`GraphError`).
+    A list of `Send` objects targeting the `classify_court_ruling` node, or `update_parent_state` if no valid rulings were extracted.
   """
   if not state.extracted_rulings:
-    return dispatch_error(
-      config=config,
-      error=AttributeError("Missing `state.extracted_rulings`"),
-      goto="update_parent_state",
-    )
+    return "update_parent_state"
+
+  if not all(isinstance(r, SilogismoJuridico) for r in state.extracted_rulings):
+    return "update_parent_state"
+
   return [Send(node="classify_court_ruling", arg=ruling) for ruling in state.extracted_rulings]
 
 
@@ -255,7 +273,9 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
   graph.add_edge(START, "parse_ruling")
   graph.add_edge("parse_ruling", "extract_court_rulings")
   graph.add_conditional_edges(
-    source="extract_court_rulings", path=map2classification, path_map=["classify_court_ruling"]
+    source="extract_court_rulings",
+    path=map2classification,
+    path_map=["classify_court_ruling", "update_parent_state"],
   )
   graph.add_edge("classify_court_ruling", "update_parent_state")
   graph.add_edge("update_parent_state", END)
