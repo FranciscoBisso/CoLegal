@@ -34,9 +34,9 @@ CLASSIFY: str = load_md_file(prompts / "classify_court_resolution.md")
 EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
 
 
-classifier = select_llm("gmn3flash")
-extractor = select_llm("gpt120")
-parser = select_llm("llama33")
+classifier = select_llm("gmn31lite")
+extractor = select_llm("llama33")
+parser = select_llm("gpt120")
 
 
 def parse_ruling(
