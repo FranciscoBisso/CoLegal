@@ -34,9 +34,9 @@ CLASSIFY: str = load_md_file(prompts / "classify_court_resolution.md")
 EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
 
 
-classifier = select_llm("gmn31lite")
-extractor = select_llm("llama33")
-parser = select_llm("gpt120")
+classifier = select_llm("llama33")
+extractor = select_llm("gmn25lite")
+parser = select_llm("qwen")
 
 
 def parse_ruling(
@@ -67,7 +67,7 @@ def parse_ruling(
     )
     writer = get_stream_writer()
     writer({
-      "action": f"Analizando estructura de {state.document.metadata.get('title', 'untitled')}"
+      "action": f"Analizando la estructura del escrito: {state.document.metadata.get('title', 'untitled')}"
     })
 
     st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)

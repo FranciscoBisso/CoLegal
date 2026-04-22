@@ -7,7 +7,6 @@ It first attempts to extract text using PyMuPDF4LLM. If the extraction is deemed
 from pathlib import Path
 from typing import Literal
 
-import pymupdf.layout  # noqa: F401
 from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
 from langchain_core.documents import Document
 from langchain_core.runnables import RunnableConfig
@@ -18,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Checkpointer, Command
 from pdf2image import convert_from_path
 from PIL.Image import Image
+from pymupdf import open
 from pymupdf4llm import to_markdown
 from pymupdf4llm.ocr import rapidocr_api
 
@@ -27,7 +27,6 @@ from utils.helpers import clean_text, traceback2str, validate_content
 from utils.rich import rprint
 
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
-ocr_function = rapidocr_api.exec_ocr
 
 
 def load_with_pymupdf4llm(
@@ -55,7 +54,7 @@ def load_with_pymupdf4llm(
     writer = get_stream_writer()
     writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
-    with pymupdf.open(str(state.file_metadata.path)) as pymu_doc:
+    with open(state.file_metadata.path) as pymu_doc:
       # Handle potential None metadata and ensure it's a mapping for unpacking
       metadata: dict[str, str | Path | None] = {
         **(pymu_doc.metadata or {}),
@@ -63,7 +62,7 @@ def load_with_pymupdf4llm(
       }
 
       result: str | list[dict[str, str]] | None = to_markdown(
-        doc=pymu_doc, ocr_function=ocr_function, show_progress=True
+        doc=pymu_doc, ocr_dpi=500, ocr_function=rapidocr_api.exec_ocr, show_progress=True
       )
 
       match result:

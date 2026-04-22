@@ -58,7 +58,7 @@ def run_graph(
     input=initial_state, config=config, stream_mode=stream_mode, subgraphs=subgraphs, version="v2"
   ):
     if event["type"] == "custom":
-      rprint(f"\t[italic]{event['data']['action']}[/]")
+      rprint(f"\t[italic grey58]{event['data']['action']}[/]")
 
   return graph.get_state(config, subgraphs=subgraphs)
 
