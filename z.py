@@ -16,8 +16,7 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.runtime import Runtime
-from langgraph.types import Checkpointer
+from langgraph.types import Checkpointer, StateSnapshot, StreamWriter
 from pdf2image import convert_from_path
 from PIL.Image import Image
 from pymupdf import open
@@ -37,7 +36,7 @@ VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 
 
 def load_with_pymupdf4llm(
-  state: PDF2DocState, *, config: RunnableConfig, runtime: Runtime
+  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
 ) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text from a PDF using `PyMuPDF4LLM`.
 
@@ -60,7 +59,7 @@ def load_with_pymupdf4llm(
     rprint(
       f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
     )
-    runtime.stream_writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
+    writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
     with open(state.file_metadata.path) as pymu_doc:
       # Handle potential None metadata and ensure it's a mapping for unpacking
@@ -116,9 +115,7 @@ def load_with_pymupdf4llm(
     }
 
 
-def continue_or_ocr(
-  state: PDF2DocState, config: RunnableConfig
-) -> Literal["load_with_rapidocr", "__end__"]:
+def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "__end__"]:
   """Decides whether to continue to the main graph or fallback to OCR.
 
   Args:
@@ -133,7 +130,7 @@ def continue_or_ocr(
 
 
 def load_with_rapidocr(
-  state: PDF2DocState, *, config: RunnableConfig, runtime: Runtime
+  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
 ) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text using `RapidOCR` as an image-to-text fallback.
 
@@ -156,7 +153,7 @@ def load_with_rapidocr(
     rprint(
       f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
     )
-    runtime.stream_writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
+    writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
     file_path = str(state.file_metadata.path)
     pages2images: list[Image] = convert_from_path(file_path, fmt="png", dpi=200)
@@ -246,6 +243,6 @@ if __name__ == "__main__":
     # rprint(f"\n\n{'===' * 15}\n\n{event}\n\n{'===' * 15}")
     pass
 
-  snapshot = graph.get_state(config)
+  snapshot: StateSnapshot = graph.get_state(config)
 
   rprint(snapshot.values)

@@ -9,11 +9,10 @@ from typing import Literal
 from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig
-from langgraph.config import get_stream_writer
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Checkpointer, Command, Send
+from langgraph.types import Checkpointer, Command, Send, StreamWriter
 from rich.markdown import Markdown
 
 from schemas.doc2rulings import (
@@ -36,11 +35,11 @@ EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
 
 classifier = select_llm("llama33")
 extractor = select_llm("gmn25lite")
-parser = select_llm("qwen")
+parser = select_llm("gpt120")
 
 
 def parse_ruling(
-  state: Doc2RulingsState, config: RunnableConfig
+  state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter
 ) -> Command | dict[Literal["parsed_document"], DespachoJudicialBase]:
   """Parses a court document to extract its metadata and body content.
 
@@ -65,7 +64,7 @@ def parse_ruling(
     rprint(
       f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
-    writer = get_stream_writer()
+
     writer({
       "action": f"Analizando la estructura del escrito: {state.document.metadata.get('title', 'untitled')}"
     })
@@ -87,7 +86,7 @@ def parse_ruling(
 
 
 def extract_court_rulings(
-  state: Doc2RulingsState, config: RunnableConfig
+  state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter
 ) -> Command | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
   """Identifies and extracts individual resolutions from the parsed document body.
 
@@ -113,7 +112,7 @@ def extract_court_rulings(
     rprint(
       f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
-    writer = get_stream_writer()
+
     writer({
       "action": f"Identificando resoluciones de {state.document.metadata.get('title', 'untitled')}"
     })
@@ -156,7 +155,7 @@ def extract_court_rulings(
 
 
 def map2classification(
-  state: Doc2RulingsState, config: RunnableConfig
+  state: Doc2RulingsState, writer: StreamWriter
 ) -> Literal["update_parent_state"] | list[Send]:
   """Triggers parallel classification of extracted court rulings.
 
@@ -172,7 +171,6 @@ def map2classification(
   if not all(isinstance(r, SilogismoJuridico) for r in state.extracted_rulings):
     return "update_parent_state"
 
-  writer = get_stream_writer()
   writer({
     "action": f"Clasificando resoluciones ({len(state.extracted_rulings)}) de {state.document.metadata.get('title', 'untitled')}"
   })

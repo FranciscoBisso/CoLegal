@@ -10,11 +10,10 @@ from typing import Literal
 from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
 from langchain_core.documents import Document
 from langchain_core.runnables import RunnableConfig
-from langgraph.config import get_stream_writer
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Checkpointer, Command
+from langgraph.types import Checkpointer, Command, StreamWriter
 from pdf2image import convert_from_path
 from PIL.Image import Image
 from pymupdf import open
@@ -30,7 +29,7 @@ VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 
 
 def load_with_pymupdf4llm(
-  state: PDF2DocState, config: RunnableConfig
+  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
 ) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text from a PDF using `PyMuPDF4LLM`.
 
@@ -51,7 +50,6 @@ def load_with_pymupdf4llm(
     rprint(
       f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
     )
-    writer = get_stream_writer()
     writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
     with open(state.file_metadata.path) as pymu_doc:
@@ -108,9 +106,7 @@ def load_with_pymupdf4llm(
     }
 
 
-def continue_or_ocr(
-  state: PDF2DocState, config: RunnableConfig
-) -> Literal["load_with_rapidocr", "update_parent_state"]:
+def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "update_parent_state"]:
   """Decides whether to continue to the main graph or fallback to OCR.
 
   Args:
@@ -125,7 +121,7 @@ def continue_or_ocr(
 
 
 def load_with_rapidocr(
-  state: PDF2DocState, config: RunnableConfig
+  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
 ) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text using `RapidOCR` as an image-to-text fallback.
 
@@ -146,7 +142,6 @@ def load_with_rapidocr(
     rprint(
       f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
     )
-    writer = get_stream_writer()
     writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
     file_path = str(state.file_metadata.path)
@@ -194,7 +189,7 @@ def load_with_rapidocr(
     }
 
 
-def update_parent_state(state: PDF2DocState, config: RunnableConfig) -> Command:
+def update_parent_state(state: PDF2DocState) -> Command:
   """Propagates the subgraph results back to the parent graph.
 
   Uses `Command.PARENT` to update state's keys (`loaded_docs`, `unloaded_docs`, and `errors`) ensuring correct fan-in behavior in the main graph.
