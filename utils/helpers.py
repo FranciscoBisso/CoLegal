@@ -103,10 +103,12 @@ def clean_text(text: str) -> str:
   # FROM >=3 LINE BREAKS TO DOUBLE LINE BREAKS
   text_without_multiple_line_breaks: str = re.sub(r"\n{3,}", "\n\n", text_without_multiple_spaces)
   # TRIM LEADING AND TRAILING WHITESPACE
-  text_without_leading_and_trailing_whitespace: str = "\n\n".join([
-    double_line_break.strip()
-    for double_line_break in text_without_multiple_line_breaks.split("\n\n")
-  ])
+  text_without_leading_and_trailing_whitespace: str = "\n\n".join(
+    [
+      double_line_break.strip()
+      for double_line_break in text_without_multiple_line_breaks.split("\n\n")
+    ]
+  )
 
   text_cleaned: str = text_without_leading_and_trailing_whitespace.strip()
 
@@ -173,7 +175,7 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   """Initializes and returns a specific LLM instance.
 
   Args:
-    model (LLM): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"llama31"`, `"llama33"`, `"qwen"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`).
+    model (LLM): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"llama31"`, `"llama33"`, `"qwen3"`, `"qwen36"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`, `"gmn35flash"`).
     temp (float): The temperature to use for the LLM. Defaults to `0.0`.
 
   Returns:
@@ -183,7 +185,6 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
     AssertionError: if the provided model identifier is not supported.
   """
 
-  # Mapeo de modelos
   models: dict[str, tuple[str, str]] = {
     # ** GROQ **
     # OpenAI
@@ -193,7 +194,8 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
     "llama31": ("groq", "llama-3.1-8b-instant"),
     "llama33": ("groq", "llama-3.3-70b-versatile"),
     # Qwen
-    "qwen": ("groq", "qwen/qwen3-32b"),
+    "qwen3": ("groq", "qwen/qwen3-32b"),
+    "qwen36": ("groq", "qwen/qwen3.6-27b"),
     # ** GOOGLE **
     # Gemini 2.5
     "gmn25flash": ("google", "gemini-2.5-flash"),
@@ -201,8 +203,10 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
     "gmn25pro": ("google", "gemini-2.5-pro"),
     # Gemini 3
     "gmn3flash": ("google", "gemini-3-flash-preview"),
-    "gmn31lite": ("google", "gemini-3.1-flash-lite-preview"),
+    "gmn31lite": ("google", "gemini-3.1-flash-lite"),
     "gmn31pro": ("google", "gemini-3.1-pro-preview"),
+    # Gemini 3.5
+    "gmn35flash": ("google", "gemini-3.5-flash"),
   }
 
   selected: str = model.lower().strip()
