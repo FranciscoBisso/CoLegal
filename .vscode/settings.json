@@ -54,5 +54,10 @@
   ],
   "cSpell.words": [
     "serde"
-  ]
+  ],
+  "pylint.args": [
+    "--indent-string=  ",
+    "--disable=broad-exception-caught",
+    "--disable=line-too-long"
+  ],
 }
