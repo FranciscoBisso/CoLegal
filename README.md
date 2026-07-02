@@ -3,7 +3,7 @@
 [![Python](https://img.shields.io/badge/Python-3.13+-blue.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/Framework-LangGraph-orange.svg?style=flat-square)](https://docs.langchain.com/oss/python/langgraph/overview)
 
-**CoLegal** es un sistema inteligente de alto rendimiento diseñado para la automatización y estructuración de despachos judiciales en la **Justicia Nacional Argentina**. Utilizando arquitecturas de grafos de estado (**LangGraph**), el sistema orquesta un flujo de trabajo avanzado que transforma documentos jurídicos complejos (PDFs) en activos de datos estructurados con alta fidelidad legal.
+**CoLegal** es un sistema inteligente para la automatización y estructuración de despachos judiciales de la **Justicia Nacional Argentina** (PJN). Utilizando arquitecturas de grafos de estado (**LangGraph**), el sistema orquesta un flujo de trabajo que transforma documentos jurídicos (PDFs) en datos estructurados.
 
 ---
 
@@ -13,7 +13,7 @@ El sistema opera bajo un modelo de orquestación global que coordina sub-grafos 
 
 ```mermaid
 graph TD
-    Start((Inicio)) --> LoadPDFs[Carga masiva de PDFs]
+    Start((Inicio)) --> LoadPDFs[Carga de PDFs]
     LoadPDFs --> Subgraph_PDF[Sub-grafo: pdf2doc]
     
     subgraph Subgraph_PDF [Procesamiento de Documentos]
@@ -136,4 +136,4 @@ El script `try_me.py` permite:
 
 ---
 
-Desarrollado con el foco puesto en la **eficiencia técnica** y la **precisión jurídica** argentina.
+Desarrollado con el foco puesto en la **eficiencia técnica** y la **precisión jurídica**.
