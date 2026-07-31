@@ -1,5 +1,7 @@
 """Rich utilities."""
 
+from functools import partial
+
 from rich.console import Console
 from rich.prompt import Prompt
 from rich.theme import Theme
@@ -182,9 +184,11 @@ custom_theme = Theme(
   }
 )
 
+
 # RICH
 con = Console(tab_size=2, theme=custom_theme)
-ask = Prompt.ask
+
+ask = partial(Prompt.ask, console=con)
 rprint = con.print
 
 install(console=con)
