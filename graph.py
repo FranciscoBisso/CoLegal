@@ -5,7 +5,6 @@ This module coordinates the entire workflow, from loading and parsing PDF files 
 
 from typing import Never
 
-from dotenv import load_dotenv
 from langchain_core.runnables import RunnableConfig
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
@@ -18,8 +17,6 @@ from schemas.pdf2doc import PDF2DocState
 from subgraphs.doc2rulings import build_doc2ruling_parser
 from subgraphs.pdf2doc import build_pdf2doc_loader
 from utils.helpers import FileMetadata, dispatch_error, find_files
-
-load_dotenv()
 
 doc2ruling: CompiledStateGraph = build_doc2ruling_parser(checkpointer=True)
 pdf2doc: CompiledStateGraph = build_pdf2doc_loader(checkpointer=True)

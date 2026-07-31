@@ -28,6 +28,8 @@
     "jurisdiccion",
     "kimi",
     "kimik",
+    "langchain",
+    "langgraph",
     "legis",
     "limine",
     "marimo",
@@ -60,4 +62,5 @@
     "--disable=broad-exception-caught",
     "--disable=line-too-long"
   ],
+  "postman.settings.dotenv-detection-notification-visibility": false,
 }

@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 from traceback import FrameSummary, StackSummary, extract_tb
-from typing import Literal, Union
+from typing import Literal
 
 from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
@@ -12,6 +12,7 @@ from langgraph.types import Command
 from rich.progress import track
 
 from schemas.shared import FileMetadata, GraphError
+from config import Settings
 
 type LLM = Literal[
   "gpt20",
@@ -32,6 +33,9 @@ type LLM = Literal[
 CWD: Path = Path(__file__).cwd()
 PDF_DIR: Path = CWD / "pdf"
 PDF_FILE: Path = PDF_DIR / "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
+
+
+settings: Settings = Settings()
 
 
 # UTILITY FUNCTIONS
@@ -171,7 +175,7 @@ def load_md_file(path2md: Path) -> str:
   return path2md.read_text(encoding="utf-8")
 
 
-def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGenerativeAI]:
+def select_llm(model: LLM, temp: float = 0.0) -> ChatGroq | ChatGoogleGenerativeAI:
   """Initializes and returns a specific LLM instance.
 
   Args:
@@ -217,9 +221,9 @@ def select_llm(model: LLM, temp: float = 0.0) -> Union[ChatGroq, ChatGoogleGener
   provider, model_name = models[selected]
 
   if provider == "groq":
-    return ChatGroq(model=model_name, temperature=temp)
+    return ChatGroq(api_key=settings.groq_api_key, model=model_name, temperature=temp)
 
-  return ChatGoogleGenerativeAI(model=model_name, temperature=temp)
+  return ChatGoogleGenerativeAI(api_key=settings.google_api_key, model=model_name, temperature=temp)
 
 
 def traceback2str(error: Exception) -> str | None:

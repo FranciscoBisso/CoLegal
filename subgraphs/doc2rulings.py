@@ -6,7 +6,6 @@ This module contains the logic for processing individual court documents, extrac
 from pathlib import Path
 from typing import Literal
 
-from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.constants import END, START
@@ -25,9 +24,8 @@ from schemas.doc2rulings import (
 )
 from schemas.shared import GraphError, merge_tuples
 from utils.helpers import CWD, dispatch_error, load_md_file, select_llm
-from utils.rich import rprint
+from utils.rich_utils import rprint
 
-load_dotenv()
 prompts: Path = CWD / "prompts"
 CLASSIFY: str = load_md_file(prompts / "classify_court_resolution.md")
 EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
@@ -65,9 +63,11 @@ def parse_ruling(
       f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
 
-    writer({
-      "action": f"Analizando la estructura del escrito: {state.document.metadata.get('title', 'untitled')}"
-    })
+    writer(
+      {
+        "action": f"Analizando la estructura del escrito: {state.document.metadata.get('title', 'untitled')}"
+      }
+    )
 
     st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)
     st_output = st_llm.invoke(state.document.page_content)
@@ -113,9 +113,11 @@ def extract_court_rulings(
       f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
     )
 
-    writer({
-      "action": f"Identificando resoluciones de {state.document.metadata.get('title', 'untitled')}"
-    })
+    writer(
+      {
+        "action": f"Identificando resoluciones de {state.document.metadata.get('title', 'untitled')}"
+      }
+    )
 
     prompt: list[AnyMessage] = [
       SystemMessage(EXTRACT.format(output_schema="ResolucionesExtraidas")),
@@ -171,9 +173,11 @@ def map2classification(
   if not all(isinstance(r, SilogismoJuridico) for r in state.extracted_rulings):
     return "update_parent_state"
 
-  writer({
-    "action": f"Clasificando resoluciones ({len(state.extracted_rulings)}) de {state.document.metadata.get('title', 'untitled')}"
-  })
+  writer(
+    {
+      "action": f"Clasificando resoluciones ({len(state.extracted_rulings)}) de {state.document.metadata.get('title', 'untitled')}"
+    }
+  )
   return [Send(node="classify_court_ruling", arg=ruling) for ruling in state.extracted_rulings]
 
 
@@ -297,7 +301,11 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
   return graph.compile(checkpointer=checkpointer)
 
 
+# if __name__ == "__main__":
+#   rprint("[bold sea_green1]EXTRACT:[/]", Markdown(EXTRACT))
+#   rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n")
+#   rprint("[bold medium_purple1]CLASSIFY:[/]", Markdown(CLASSIFY))
+
 if __name__ == "__main__":
-  rprint("[bold sea_green1]EXTRACT:[/]", Markdown(EXTRACT))
-  rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n")
-  rprint("[bold medium_purple1]CLASSIFY:[/]", Markdown(CLASSIFY))
+  llm = select_llm("llama31")
+  rprint(llm.invoke("Hello, how are you?"))

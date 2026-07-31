@@ -23,7 +23,7 @@ from pymupdf4llm.ocr import rapidocr_api
 from schemas.pdf2doc import ConversionStatus, PDF2DocState
 from schemas.shared import GraphError
 from utils.helpers import clean_text, traceback2str, validate_content
-from utils.rich import rprint
+from utils.rich_utils import rprint
 
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 

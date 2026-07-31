@@ -9,7 +9,6 @@ import random
 from typing import Any, Literal
 from uuid import uuid4
 
-from dotenv import load_dotenv
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
@@ -21,9 +20,8 @@ from schemas.doc2rulings import DespachoJudicialProcesado, ResolucionClasificada
 from schemas.graph import GraphState
 from schemas.shared import GraphError
 from utils.helpers import PDF_DIR
-from utils.rich import ask, con, rprint
+from utils.rich_utils import ask, con, rprint
 
-load_dotenv()
 COLORS: list[str] = ["light_coral", "sky_blue2", "orange1", "sea_green1"]
 type StreamModeValue = Literal[
   "values", "updates", "checkpoints", "tasks", "debug", "messages", "custom"
