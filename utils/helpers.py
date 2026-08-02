@@ -8,24 +8,27 @@ from typing import Literal
 from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
-from langgraph.types import Command
+from langgraph.types import Command, N
 from rich.progress import track
 
 from schemas.shared import FileMetadata, GraphError
 from config import Settings
 
-type LLM = Literal[
+
+type LLMProvider = Literal[
   "gpt20",
   "gpt120",
   "llama31",
   "llama33",
-  "qwen",
+  "minimax",
   "gmn25flash",
   "gmn25lite",
   "gmn25pro",
   "gmn3flash",
   "gmn31lite",
   "gmn31pro",
+  "qwen3",
+  "qwen36",
 ]
 
 
@@ -107,19 +110,17 @@ def clean_text(text: str) -> str:
   # FROM >=3 LINE BREAKS TO DOUBLE LINE BREAKS
   text_without_multiple_line_breaks: str = re.sub(r"\n{3,}", "\n\n", text_without_multiple_spaces)
   # TRIM LEADING AND TRAILING WHITESPACE
-  text_without_leading_and_trailing_whitespace: str = "\n\n".join(
-    [
-      double_line_break.strip()
-      for double_line_break in text_without_multiple_line_breaks.split("\n\n")
-    ]
-  )
+  text_without_leading_and_trailing_whitespace: str = "\n\n".join([
+    double_line_break.strip()
+    for double_line_break in text_without_multiple_line_breaks.split("\n\n")
+  ])
 
   text_cleaned: str = text_without_leading_and_trailing_whitespace.strip()
 
   return text_cleaned
 
 
-def is_text_corrupt(text) -> bool:
+def is_text_corrupt(text: str) -> bool:
   """Checks if text appears to be corrupt or malformed.
 
   Determines corruption based on the ratio of valid characters (alphabetic and spaces) to total characters.
@@ -175,12 +176,12 @@ def load_md_file(path2md: Path) -> str:
   return path2md.read_text(encoding="utf-8")
 
 
-def select_llm(model: LLM, temp: float = 0.0) -> ChatGroq | ChatGoogleGenerativeAI:
-  """Initializes and returns a specific LLM instance.
+def select_llm(model: LLMProvider, temp: float = 0.0) -> ChatGroq | ChatGoogleGenerativeAI:
+  """Initializes and returns a specific LLMProvider instance.
 
   Args:
-    model (LLM): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"llama31"`, `"llama33"`, `"qwen3"`, `"qwen36"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`, `"gmn35flash"`).
-    temp (float): The temperature to use for the LLM. Defaults to `0.0`.
+    model (LLMProvider): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"llama31"`, `"llama33"`, `"qwen3"`, `"qwen36"`, `"minimax27"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`, `"gmn35flash"`).
+    temp (float): The temperature to use for the LLMProvider. Defaults to `0.0`.
 
   Returns:
     An instance of `ChatGroq` or `ChatGoogleGenerativeAI` configured with the selected model.
@@ -200,6 +201,8 @@ def select_llm(model: LLM, temp: float = 0.0) -> ChatGroq | ChatGoogleGenerative
     # Qwen
     "qwen3": ("groq", "qwen/qwen3-32b"),
     "qwen36": ("groq", "qwen/qwen3.6-27b"),
+    # MiniMax
+    "minimax27": ("groq", "minimaxai/minimax-m2.7"),
     # ** GOOGLE **
     # Gemini 2.5
     "gmn25flash": ("google", "gemini-2.5-flash"),
@@ -246,7 +249,7 @@ def traceback2str(error: Exception) -> str | None:
 
 def dispatch_error(
   config: RunnableConfig, error: Exception, goto: str | None = None, graph: str | None = None
-) -> Command:
+) -> Command[N]:
   """Creates a LangGraph `Command` to report a standardized error with forensic context.
 
   This utility centralizes error reporting across the system, ensuring that all failures are captured with consistent metadata (tracebacks, originating node) for later forensic analysis.
@@ -274,7 +277,7 @@ def dispatch_error(
   if not error or not isinstance(error, Exception):
     raise ValueError("❌ `error` must be a valid `Exception` object.")
 
-  parent_graph: Command | None = Command.PARENT if graph else None
+  parent_graph: Literal["__parent__"] | None = Command.PARENT if graph else None
   at_node: str = config["metadata"].get("langgraph_node", "unknown")
   exc_type: str = type(error).__name__
   msg: str = str(error)
