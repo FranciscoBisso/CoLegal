@@ -189,7 +189,6 @@ def select_llm(model: LLMProvider, temp: float = 0.0) -> ChatGroq | ChatGoogleGe
   Raises:
     AssertionError: if the provided model identifier is not supported.
   """
-
   models: dict[str, tuple[str, str]] = {
     # ** GROQ **
     # OpenAI
@@ -219,7 +218,8 @@ def select_llm(model: LLMProvider, temp: float = 0.0) -> ChatGroq | ChatGoogleGe
   selected: str = model.lower().strip()
 
   if selected not in models:
-    raise ValueError(f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m")
+    error_msg: str = f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m"
+    raise ValueError(error_msg)
 
   provider, model_name = models[selected]
 
@@ -252,8 +252,11 @@ def dispatch_error(
 ) -> Command[N]:
   """Creates a LangGraph `Command` to report a standardized error with forensic context.
 
-  This utility centralizes error reporting across the system, ensuring that all failures are captured with consistent metadata (tracebacks, originating node) for later forensic analysis.
-  It returns a `Command` object that updates the 'errors' key in the graph state and orchestrates the transition to a fallback or terminal node.
+  This utility centralizes error reporting across the system,
+  ensuring that all failures are captured with consistent metadata (tracebacks, originating node)
+  for later forensic analysis.
+  It returns a `Command` object that updates the 'errors' key in the graph state
+  and orchestrates the transition to a fallback or terminal node.
 
   Args:
     config (`RunnableConfig`): Configuration for a `Runnable`.
@@ -263,19 +266,23 @@ def dispatch_error(
       - Sequence of node names to navigate to next
       - `Send` object (to execute a node with the input provided)
       - Sequence of `Send` objects
-    graph (`str | None`): Graph to send the command to: `None`, the current graph; `Command.PARENT`, closest parent graph.
+    graph (`str | None`): Graph to send the command to: `None`, the current graph;
+      `Command.PARENT`, closest parent graph.
 
   Returns:
-    A `Command` configured to update the state with a new `GraphError` and navigate to the specified `goto` node.
+    A `Command` configured to update the state with a new `GraphError`
+    and navigate to the specified `goto` node.
 
   Raises:
     KeyError: If `config` does not contain a `metadata` dictionary.
     ValueError: If `error` is not a valid `Exception` object.
   """
   if not config.get("metadata"):
-    raise KeyError("❌ Missing `config['metadata']`.")
+    msg = "❌ Missing `config['metadata']`."
+    raise KeyError(msg)
   if not error or not isinstance(error, Exception):
-    raise ValueError("❌ `error` must be a valid `Exception` object.")
+    msg_0 = "❌ `error` must be a valid `Exception` object."
+    raise ValueError(msg_0)
 
   parent_graph: Literal["__parent__"] | None = Command.PARENT if graph else None
   at_node: str = config["metadata"].get("langgraph_node", "unknown")
@@ -292,6 +299,6 @@ def dispatch_error(
         GraphError(
           node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb, thread_id=thread_id
         ),
-      )
+      ),
     },
   )

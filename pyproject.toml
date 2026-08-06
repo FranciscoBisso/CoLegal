@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 
 
+# DEPENDENCIES
 dependencies = [
   "langchain-community>=0.4.1",
   "langchain-core>=1.3",
@@ -22,29 +23,36 @@ dependencies = [
   "rich>=15.0.0",
 ]
 
-
-[tool.ruff]
-indent-width = 2
-line-length = 100
-
-
-[tool.ruff.format]
-indent-style = "space"
-
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"
-
-
 [dependency-groups]
-dev = ["pyrefly>=0.62.0", "rich>=15.0.0", "ruff>=0.15.11"]
+dev = [
+    "ipykernel>=7.3.0",
+    "pyrefly>=0.62.0",
+    "rich>=15.0.0",
+    "ruff>=0.15.11",
+]
 
 
+# BUILD SYSTEM
 [build-system]
 requires = ["uv_build>=0.12.0,<0.13"]
 build-backend = "uv_build"
 
-
 [tool.uv.build-backend]
-module-root = ""
+module-root = "."
 module-name = ["schemas", "subgraphs", "utils"]
+
+
+# RUFF
+[tool.ruff]
+indent-width = 2
+line-length = 200
+
+[tool.ruff.format]
+indent-style = "space"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["COM812"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

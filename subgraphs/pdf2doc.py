@@ -4,8 +4,7 @@ This module defines a LangGraph-based workflow for loading PDF documents sequent
 It first attempts to extract text using PyMuPDF4LLM. If the extraction is deemed corrupt or insufficient, it falls back to OCR using RapidOCR.
 """
 
-from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from langchain_community.document_loaders.parsers.pdf import extract_from_images_with_rapidocr
 from langchain_core.documents import Document
@@ -13,10 +12,9 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Checkpointer, Command, StreamWriter
+from langgraph.types import Checkpointer, Command, N, StreamWriter
 from pdf2image import convert_from_path
-from PIL.Image import Image
-from pymupdf import open
+from pymupdf import open as open_pymupdf
 from pymupdf4llm import to_markdown
 from pymupdf4llm.ocr import rapidocr_api
 
@@ -25,12 +23,15 @@ from schemas.shared import GraphError
 from utils.helpers import clean_text, traceback2str, validate_content
 from utils.rich_utils import rprint
 
+if TYPE_CHECKING:
+  from pathlib import Path
+
+  from PIL.Image import Image
+
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 
 
-def load_with_pymupdf4llm(
-  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
-) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
+def load_with_pymupdf4llm(state: PDF2DocState, config: RunnableConfig, writer: StreamWriter) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text from a PDF using `PyMuPDF4LLM`.
 
   Performs text extraction and validates the result using predefined keywords.
@@ -38,6 +39,8 @@ def load_with_pymupdf4llm(
 
   Args:
     state: The current state containing the file metadata.
+    config: The configuration for the runnable.
+    writer: The writer for the runnable.
 
   Returns:
     A dictionary containing:
@@ -45,31 +48,24 @@ def load_with_pymupdf4llm(
       - `"status"`: `SUCCESS` if text is quality-validated, otherwise `PENDING`.
       - `"errors"` (optional): A tuple of `GraphError` if extraction failed.
   """
-
   try:
-    rprint(
-      f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
-    )
+    rprint(f"📄 [bold blue]Processing with[/] [bold orange1]PyMuPDF4LLM[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]")
     writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
-    with open(state.file_metadata.path) as pymu_doc:
+    with open_pymupdf(state.file_metadata.path) as pymu_doc:
       # Handle potential None metadata and ensure it's a mapping for unpacking
       metadata: dict[str, str | Path | None] = {
         **(pymu_doc.metadata or {}),
         "path": state.file_metadata.path,
       }
 
-      result: str | list[dict[str, str]] | None = to_markdown(
-        doc=pymu_doc, ocr_dpi=500, ocr_function=rapidocr_api.exec_ocr, show_progress=True
-      )
+      result: str | list[dict[str, str]] | None = to_markdown(doc=pymu_doc, ocr_dpi=500, ocr_function=rapidocr_api.exec_ocr, show_progress=True)
 
       match result:
         case str():
           extracted_txt: str = result
         case list():
-          extracted_txt: str = "\n\n".join(
-            chunk.get("text", "") if isinstance(chunk, dict) else str(chunk) for chunk in result
-          )
+          extracted_txt: str = "\n\n".join(chunk.get("text", "") if isinstance(chunk, dict) else str(chunk) for chunk in result)
         case _:
           extracted_txt: str = str(result)
 
@@ -91,7 +87,7 @@ def load_with_pymupdf4llm(
         "status": ConversionStatus.PENDING,
       }
 
-  except Exception as e:
+  except Exception as e:  # noqa: BLE001
     return {
       "status": ConversionStatus.PENDING,
       "errors": (
@@ -116,13 +112,10 @@ def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "updat
     Literal["load_with_rapidocr", "update_parent_state"]: The next node to execute
     based on the current conversion status.
   """
-
   return "load_with_rapidocr" if state.status != ConversionStatus.SUCCESS else "update_parent_state"
 
 
-def load_with_rapidocr(
-  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
-) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
+def load_with_rapidocr(state: PDF2DocState, config: RunnableConfig, writer: StreamWriter) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text using `RapidOCR` as an image-to-text fallback.
 
   Converts PDF pages to images and performs OCR.
@@ -130,6 +123,8 @@ def load_with_rapidocr(
 
   Args:
     state: The current state containing file metadata and previous documents.
+    config: The configuration for the runnable.
+    writer: The writer for the runnable.
 
   Returns:
     A dictionary containing:
@@ -137,25 +132,18 @@ def load_with_rapidocr(
       - `"status"`: `SUCCESS` if quality-validated, otherwise `PENDING`.
       - `"errors"` (optional): A tuple of `GraphError` if OCR failed.
   """
-
   try:
-    rprint(
-      f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]"
-    )
+    rprint(f"📄 [bold blue]Processing with[/] [bold light_coral]RapidOCR[/][bold blue]:[/] [bold grey82]{state.file_metadata.name}[/]")
     writer({"action": f"Obteniendo texto de {state.file_metadata.name}"})
 
     file_path = str(state.file_metadata.path)
     pages2images: list[Image] = convert_from_path(file_path, fmt="png", dpi=200)
 
     # Perform OCR
-    extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore
+    extraction_output: str = extract_from_images_with_rapidocr(pages2images)  # type: ignore[arg-type]
     extracted_txt: str = clean_text(extraction_output)
 
-    metadata: dict = (
-      state.document.metadata
-      if state.document
-      else {"path": file_path, "title": state.file_metadata.name}
-    )
+    metadata: dict[str, Any] = state.document.metadata if state.document else {"path": file_path, "title": state.file_metadata.name}
     doc = Document(metadata=metadata, page_content=extracted_txt)
 
     if validate_content(text=extracted_txt, keywords=VALIDATION_KEYWORDS):
@@ -174,7 +162,7 @@ def load_with_rapidocr(
       "status": ConversionStatus.PENDING,
     }
 
-  except Exception as e:
+  except Exception as e:  # noqa: BLE001
     return {
       "status": ConversionStatus.PENDING,
       "errors": (
@@ -189,7 +177,7 @@ def load_with_rapidocr(
     }
 
 
-def update_parent_state(state: PDF2DocState) -> Command:
+def update_parent_state(state: PDF2DocState) -> Command[N]:
   """Propagates the subgraph results back to the parent graph.
 
   Uses `Command.PARENT` to update state's keys (`loaded_docs`, `unloaded_docs`, and `errors`) ensuring correct fan-in behavior in the main graph.
@@ -200,16 +188,12 @@ def update_parent_state(state: PDF2DocState) -> Command:
   Returns:
     Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
-  doc_destination: Literal["loaded_docs", "unloaded_docs"] = (
-    "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"
-  )
+  doc_destination: Literal["loaded_docs", "unloaded_docs"] = "loaded_docs" if state.status == ConversionStatus.SUCCESS else "unloaded_docs"
 
-  return Command(
-    update={doc_destination: [state.document], "errors": state.errors}, graph=Command.PARENT
-  )
+  return Command(update={doc_destination: [state.document], "errors": state.errors}, graph=Command.PARENT)
 
 
-def build_pdf2doc_loader(checkpointer: Checkpointer = None) -> CompiledStateGraph:
+def build_pdf2doc_loader(checkpointer: Checkpointer = None) -> CompiledStateGraph[PDF2DocState]:
   """Constructs and compiles the `StateGraph` for sequential PDF processing.
 
   Args:

@@ -23,38 +23,19 @@ from utils.helpers import PDF_DIR
 from utils.rich_utils import ask, con, rprint
 
 COLORS: list[str] = ["light_coral", "sky_blue2", "orange1", "sea_green1"]
-type StreamModeValue = Literal[
-  "values", "updates", "checkpoints", "tasks", "debug", "messages", "custom"
-]
+type StreamModeValue = Literal["values", "updates", "checkpoints", "tasks", "debug", "messages", "custom"]
 type StreamMode = StreamModeValue | list[StreamModeValue]
 
 
-checkpointer = MemorySaver(
-  serde=JsonPlusSerializer(
-    allowed_msgpack_modules=[
-      DespachoJudicialProcesado,
-      ResolucionClasificada,
-      SilogismoJuridico,
-      GraphError,
-    ]
-  )
-)
+checkpointer = MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=[DespachoJudicialProcesado, ResolucionClasificada, SilogismoJuridico, GraphError]))
 
-graph: CompiledStateGraph = build_graph(checkpointer=checkpointer)
+graph: CompiledStateGraph[GraphState] = build_graph(checkpointer=checkpointer)
 kickoff_state: GraphState = GraphState(dir_path=PDF_DIR)
 config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())}, tags=["parent"])
 
 
-def run_graph(
-  graph: CompiledStateGraph,
-  initial_state: GraphState,
-  config: RunnableConfig,
-  stream_mode: StreamMode | None = None,
-  subgraphs: bool = True,
-) -> StateSnapshot:
-  for event in graph.stream(
-    input=initial_state, config=config, stream_mode=stream_mode, subgraphs=subgraphs, version="v2"
-  ):
+def run_graph(graph: CompiledStateGraph[GraphState], initial_state: GraphState, config: RunnableConfig, stream_mode: StreamMode | None = None, subgraphs: bool = True) -> StateSnapshot:
+  for event in graph.stream(input=initial_state, config=config, stream_mode=stream_mode, subgraphs=subgraphs, version="v2"):
     if event["type"] == "custom":
       rprint(f"\t[italic grey58]{event['data']['action']}[/]")
 
@@ -62,15 +43,15 @@ def run_graph(
 
 
 if __name__ == "__main__":
-  snapshot: StateSnapshot = run_graph(
-    graph, kickoff_state, config, stream_mode=["updates", "custom"], subgraphs=True
-  )
+  snapshot: StateSnapshot = run_graph(graph, kickoff_state, config, stream_mode=["updates", "custom"], subgraphs=True)
   values: dict[str, Any] | Any = snapshot.values
 
   if not values:
-    raise ValueError("No values in snapshot")
+    err_0 = "No values in snapshot"
+    raise ValueError(err_0)
   if not isinstance(values, dict):
-    raise KeyError("Unexpected type for `snapshot.values`")
+    err_1 = "Unexpected type for `snapshot.values`"
+    raise KeyError(err_1)
 
   for key in list(values.keys()):
     ask4key: str = ask(
@@ -81,7 +62,7 @@ if __name__ == "__main__":
     )
     if ask4key.lower() == "y":
       rprint(
-        f"[bold {random.choice(COLORS)}]{key.upper()}[/]:",
+        f"[bold {random.choice(COLORS)}]{key.upper()}[/]:",  # noqa: S311
         values[key],
         f"\n\n[bold cyan]{'===' * 15}[/]",
       )
@@ -93,6 +74,6 @@ if __name__ == "__main__":
     prompt="\n\n[bold yellow]> SHOW SNAPSHOT'S REMAINING KEYS?[/]",
   )
   if ask4snapshot.lower() == "y":
-    for key in snapshot._asdict().keys():
+    for key in snapshot._asdict():
       if key != "values":
-        rprint(f"\n\n[bold {random.choice(COLORS)}]{key.upper()}[/]:", snapshot._asdict()[key])
+        rprint(f"\n\n[bold {random.choice(COLORS)}]{key.upper()}[/]:", snapshot._asdict()[key])  # noqa: S311

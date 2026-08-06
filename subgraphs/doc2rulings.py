@@ -4,15 +4,16 @@ This module contains the logic for processing individual court documents, extrac
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+from langchain_core.exceptions import LangChainException, OutputParserException
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable, RunnableConfig
 from langgraph.constants import END, START
 from langgraph.graph import StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Checkpointer, Command, Send, StreamWriter
-from rich.markdown import Markdown
+from langgraph.types import Checkpointer, Command, N, Send, StreamWriter
+from pydantic import ValidationError
 
 from schemas.doc2rulings import (
   DespachoJudicialBase,
@@ -36,9 +37,7 @@ extractor = select_llm("gmn25lite")
 parser = select_llm("gpt120")
 
 
-def parse_ruling(
-  state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter
-) -> Command | dict[Literal["parsed_document"], DespachoJudicialBase]:
+def parse_ruling(state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter) -> Command[N] | dict[Literal["parsed_document"], DespachoJudicialBase]:
   """Parses a court document to extract its metadata and body content.
 
   Uses a structured LLM to map the raw text into a `DespachoJudicialBase` instance.
@@ -46,11 +45,12 @@ def parse_ruling(
 
   Args:
     state: The current subgraph state containing the raw document text.
+    config: The configuration for the runnable.
+    writer: The writer for the runnable.
 
   Returns:
     A dictionary updating `parsed_document` or a `Command` to skip to errors.
   """
-
   if not state.document:
     return dispatch_error(
       config=config,
@@ -59,17 +59,11 @@ def parse_ruling(
     )
 
   try:
-    rprint(
-      f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
-    )
+    rprint(f"[bold orange1]⚙️  Parsing:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]")
 
-    writer(
-      {
-        "action": f"Analizando la estructura del escrito: {state.document.metadata.get('title', 'untitled')}"
-      }
-    )
+    writer({"action": f"Analizando la estructura del escrito: {state.document.metadata.get('title', 'untitled')}"})
 
-    st_llm: Runnable = parser.with_structured_output(DespachoJudicialBase)
+    st_llm: Runnable[Any, Any] = parser.with_structured_output(DespachoJudicialBase)
     st_output = st_llm.invoke(state.document.page_content)
 
     if isinstance(st_output, DespachoJudicialBase):
@@ -81,13 +75,11 @@ def parse_ruling(
       goto="update_parent_state",
     )
 
-  except Exception as e:
+  except (OutputParserException, ValidationError, LangChainException) as e:
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def extract_court_rulings(
-  state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter
-) -> Command | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
+def extract_court_rulings(state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter) -> Command[N] | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
   """Identifies and extracts individual resolutions from the parsed document body.
 
   Uses a specialized prompt and a structured LLM to isolate specific judicial decisions within the text,
@@ -96,11 +88,12 @@ def extract_court_rulings(
 
   Args:
     state: The current subgraph state containing the parsed document metadata and body.
+    config: The configuration for the runnable.
+    writer: The writer for the runnable.
 
   Returns:
     A dictionary updating `extracted_rulings` or a `Command` to handle errors.
   """
-
   if not state.parsed_document:
     return dispatch_error(
       config=config,
@@ -109,22 +102,16 @@ def extract_court_rulings(
     )
 
   try:
-    rprint(
-      f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]"
-    )
+    rprint(f"[bold sea_green1]✂️  Extracting:[/] [bold grey82]{state.document.metadata.get('title', 'untitled')}[/]")
 
-    writer(
-      {
-        "action": f"Identificando resoluciones de {state.document.metadata.get('title', 'untitled')}"
-      }
-    )
+    writer({"action": f"Identificando resoluciones de {state.document.metadata.get('title', 'untitled')}"})
 
     prompt: list[AnyMessage] = [
       SystemMessage(EXTRACT.format(output_schema="ResolucionesExtraidas")),
       HumanMessage(f"\n\n---\n\n{state.parsed_document.textual}\n\n---"),
     ]
 
-    st_llm: Runnable = extractor.with_structured_output(ResolucionesExtraidas)
+    st_llm: Runnable[Any, Any] = extractor.with_structured_output(ResolucionesExtraidas)
     st_output = st_llm.invoke(prompt)
 
     if not isinstance(st_output, ResolucionesExtraidas):
@@ -144,25 +131,22 @@ def extract_court_rulings(
     if not all(isinstance(item, SilogismoJuridico) for item in st_output.listado):
       return dispatch_error(
         config=config,
-        error=ValueError(
-          f"LLM output is {type(st_output)}, but field `listado` contains invalid items."
-        ),
+        error=ValueError(f"LLM output is {type(st_output)}, but field `listado` contains invalid items."),
         goto="update_parent_state",
       )
 
-    return {"extracted_rulings": st_output.listado}
+    return {"extracted_rulings": st_output.listado}  # noqa: TRY300
 
-  except Exception as e:
+  except (OutputParserException, ValidationError, LangChainException) as e:
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def map2classification(
-  state: Doc2RulingsState, writer: StreamWriter
-) -> Literal["update_parent_state"] | list[Send]:
+def map2classification(state: Doc2RulingsState, writer: StreamWriter) -> Literal["update_parent_state"] | list[Send]:
   """Triggers parallel classification of extracted court rulings.
 
   Args:
     state: The current subgraph state containing the extracted rulings.
+    writer: The writer for the runnable.
 
   Returns:
     A list of `Send` objects targeting the `classify_court_ruling` node, or `update_parent_state` if no valid rulings were extracted.
@@ -173,34 +157,30 @@ def map2classification(
   if not all(isinstance(r, SilogismoJuridico) for r in state.extracted_rulings):
     return "update_parent_state"
 
-  writer(
-    {
-      "action": f"Clasificando resoluciones ({len(state.extracted_rulings)}) de {state.document.metadata.get('title', 'untitled')}"
-    }
-  )
+  writer({"action": f"Clasificando resoluciones ({len(state.extracted_rulings)}) de {state.document.metadata.get('title', 'untitled')}"})
   return [Send(node="classify_court_ruling", arg=ruling) for ruling in state.extracted_rulings]
 
 
-def classify_court_ruling(
-  state: SilogismoJuridico, config: RunnableConfig
-) -> Command | dict[Literal["classified_rulings"], list[ResolucionClasificada]]:
+def classify_court_ruling(state: SilogismoJuridico, config: RunnableConfig, writer: StreamWriter) -> Command[N] | dict[Literal["classified_rulings"], list[ResolucionClasificada]]:
   """Analyzes and categorizes the legal nature of an extracted court ruling.
 
   Args:
     state: a `SilogismoJuridico` instance.
+    config: The configuration for the runnable.
+    writer: The writer for the runnable.
 
   Returns:
     A dictionary updating `classified_rulings` or a `Command` to handle errors.
   """
-
   try:
     rprint("[bold medium_purple1]🏷️  Classifying rulings...[/]")
+    writer({"action": "Classifying rulings..."})
 
     prompt: list[AnyMessage] = [
       SystemMessage(CLASSIFY.format(output_schema="ResolucionClasificada")),
       HumanMessage(f"\n\n---\n\n```python\n{state}\n```\n\n---"),
     ]
-    st_llm: Runnable = classifier.with_structured_output(ResolucionClasificada)
+    st_llm: Runnable[Any, Any] = classifier.with_structured_output(ResolucionClasificada)
     st_output = st_llm.invoke(prompt)
 
     if isinstance(st_output, ResolucionClasificada):
@@ -211,11 +191,11 @@ def classify_court_ruling(
       error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionClasificada`"),
       goto="update_parent_state",
     )
-  except Exception as e:
+  except (OutputParserException, ValidationError, LangChainException) as e:
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Command:
+def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Command[N]:
   """Propagates the processed ruling results back to the parent graph.
 
   Consolidates the parsed metadata and the extracted resolutions into a `DespachoJudicialProcesado` object.
@@ -224,12 +204,12 @@ def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Comm
 
   Args:
     state: The final state of the document processing subgraph.
+    config: The configuration for the runnable.
 
   Returns:
     Command: A LangGraph `Command` to update the parent state and end the subgraph.
   """
-
-  previous_errors: tuple[GraphError, ...] = state.errors or tuple()
+  previous_errors: tuple[GraphError, ...] = state.errors or ()
   if not state.parsed_document:
     error: tuple[GraphError] = (
       GraphError(
@@ -239,9 +219,7 @@ def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Comm
         thread_id=config["metadata"].get("thread_id", "unknown"),
       ),
     )
-    return Command(
-      graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)}
-    )
+    return Command(graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)})
 
   if not state.classified_rulings:
     error: tuple[GraphError] = (
@@ -252,9 +230,7 @@ def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Comm
         thread_id=config["metadata"].get("thread_id", "unknown"),
       ),
     )
-    return Command(
-      graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)}
-    )
+    return Command(graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)})
 
   final_result: DespachoJudicialProcesado = DespachoJudicialProcesado(
     metadatos=state.document.metadata,
@@ -268,7 +244,7 @@ def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Comm
   )
 
 
-def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateGraph:
+def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateGraph[Doc2RulingsState]:
   """Constructs and compiles the `StateGraph` for court ruling parsing.
 
   Args:
@@ -301,11 +277,9 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
   return graph.compile(checkpointer=checkpointer)
 
 
-# if __name__ == "__main__":
-#   rprint("[bold sea_green1]EXTRACT:[/]", Markdown(EXTRACT))
-#   rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n")
-#   rprint("[bold medium_purple1]CLASSIFY:[/]", Markdown(CLASSIFY))
-
 if __name__ == "__main__":
-  llm = select_llm("llama31")
-  rprint(llm.invoke("Hello, how are you?"))
+  from rich.markdown import Markdown
+
+  rprint("[bold sea_green1]EXTRACT:[/]", Markdown(EXTRACT))
+  rprint(f"\n\n[bold cyan]{'===' * 15}[/]\n\n")
+  rprint("[bold medium_purple1]CLASSIFY:[/]", Markdown(CLASSIFY))

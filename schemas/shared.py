@@ -1,7 +1,7 @@
 """Common schemas and state's reducers shared across multiple graphs."""
 
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, Field
 
@@ -38,7 +38,7 @@ class GraphError(NamedTuple):
 
 
 # REDUCERS
-def merge_lists(existing: list | None, new: list | None) -> list:
+def merge_lists(existing: list[Any] | None, new: list[Any] | None) -> list[Any]:
   """State reducer that merges two lists, filtering out `None` values.
 
   Ensures that the graph state remains clean by consolidating parallel updates
@@ -65,7 +65,7 @@ def merge_lists(existing: list | None, new: list | None) -> list:
   return existing + cleaned_new
 
 
-def merge_tuples(existing: tuple | None, new: tuple | None) -> tuple:
+def merge_tuples(existing: tuple[Any, ...] | None, new: tuple[Any, ...] | None) -> tuple[Any, ...]:
   """State reducer that merges two tuples, filtering out `None` values.
 
   Used primarily for error collection, ensuring that multiple node failures
@@ -79,13 +79,13 @@ def merge_tuples(existing: tuple | None, new: tuple | None) -> tuple:
     A new tuple containing all consolidated non-None elements.
   """
   if existing is None:
-    existing = tuple()
+    existing = ()
 
-  if new is None:
+  if existing and new is None:
     return existing
 
   new_tuple = new if isinstance(new, tuple) else (new,)
 
-  cleaned_new = [item for item in new_tuple if item is not None]
+  cleaned_new = tuple(item for item in new_tuple if item is not None)
 
-  return existing + tuple(cleaned_new)
+  return existing + cleaned_new

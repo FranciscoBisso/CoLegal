@@ -3,7 +3,7 @@
 Contains the Pydantic models and Enums that define the state and status of the PDF loading subgraph.
 """
 
-from enum import Enum
+from enum import StrEnum
 from typing import Annotated
 
 from langchain_core.documents import Document
@@ -14,7 +14,7 @@ from utils.helpers import FileMetadata
 
 
 # ENUMS
-class ConversionStatus(str, Enum):
+class ConversionStatus(StrEnum):
   """Tracks the state of a document's conversion from PDF to Markdown.
 
   Attributes:
@@ -40,10 +40,6 @@ class PDF2DocState(BaseModel):
   """
 
   document: Document | None = Field(default=None, description="The loaded document.")
-  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(
-    default=None, description="The collection of errors encountered during graph execution."
-  )
+  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(default=None, description="The collection of errors encountered during graph execution.")
   file_metadata: FileMetadata = Field(description="The file's metadata.")
-  status: ConversionStatus = Field(
-    default=ConversionStatus.PENDING, description="The conversion's status: PENDING or SUCCESS."
-  )
+  status: ConversionStatus = Field(default=ConversionStatus.PENDING, description="The conversion's status: PENDING or SUCCESS.")

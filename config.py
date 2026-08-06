@@ -1,11 +1,11 @@
-"""Configuration module"""
+"""Configuration module."""
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-  """Application settings
+  """Application settings.
 
   This class is used to store all the settings of the application.
 
