@@ -35,6 +35,18 @@ config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())}
 
 
 def run_graph(graph: CompiledStateGraph[GraphState], initial_state: GraphState, config: RunnableConfig, stream_mode: StreamMode | None = None, subgraphs: bool = True) -> StateSnapshot:
+  """TUI to test the graph.
+
+  Args:
+    graph: The graph to run.
+    initial_state: The initial state of the graph.
+    config: The configuration for the graph.
+    stream_mode: The stream mode for the graph.
+    subgraphs: Whether to run the subgraphs.
+
+  Returns:
+    The final state of the graph.
+  """
   for event in graph.stream(input=initial_state, config=config, stream_mode=stream_mode, subgraphs=subgraphs, version="v2"):
     if event["type"] == "custom":
       rprint(f"\t[italic grey58]{event['data']['action']}[/]")
