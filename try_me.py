@@ -38,11 +38,11 @@ def run_graph(graph: CompiledStateGraph[GraphState], initial_state: GraphState, 
   """TUI to test the graph.
 
   Args:
-    graph: The graph to run.
-    initial_state: The initial state of the graph.
-    config: The configuration for the graph.
-    stream_mode: The stream mode for the graph.
-    subgraphs: Whether to run the subgraphs.
+    graph (CompiledStateGraph[GraphState]): The graph to run.
+    initial_state (GraphState): The initial state of the graph.
+    config (RunnableConfig): The configuration for the graph.
+    stream_mode (StreamMode | None): The stream mode for the graph.
+    subgraphs (bool): Whether to run the subgraphs.
 
   Returns:
     The final state of the graph.
