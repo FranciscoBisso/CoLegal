@@ -1,8 +1,22 @@
 {
+  "editor.tabSize": 2,
+  "markdown.validate.enabled": true,
+  "notebook.lineNumbers": "on",
+  "notebook.output.textLineLimit": 10,
+  "notebook.output.wordWrap": true,
   "python.pyrefly.typeCheckingMode": "strict",
+  "ruff.configurationPreference": "filesystemFirst",
+  "ruff.format.preview": true,
+  "ruff.organizeImports": true,
+  "ruff.lint.ignore": [
+    "COM812",
+    "CPY001",
+    "EM101",
+    "FIX002",
+    "TD002",
+    "TD003"
+  ],
   "ruff.lint.select": [
     "ALL"
   ],
-  "ruff.organizeImports": true,
-  "ruff.format.preview": true,
 }

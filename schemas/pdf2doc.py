@@ -40,6 +40,8 @@ class PDF2DocState(BaseModel):
   """
 
   document: Document | None = Field(default=None, description="The loaded document.")
-  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(default=None, description="The collection of errors encountered during graph execution.")
+  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(
+    default=None, description="The collection of errors encountered during graph execution."
+  )
   file_metadata: FileMetadata = Field(description="The file's metadata.")
   status: ConversionStatus = Field(default=ConversionStatus.PENDING, description="The conversion's status: PENDING or SUCCESS.")

@@ -28,8 +28,12 @@ class GraphState(BaseModel):
     unloaded_docs (list[Document] | None): List of documents that failed the conversion/validation step to langchain `Document` objects, managed via `merge_lists` reducer.
   """
 
-  court_orders: Annotated[list[DespachoJudicialProcesado] | None, merge_lists] = Field(default=None, description="List of fully processed judicial resolutions (despachos judiciales).")
+  court_orders: Annotated[list[DespachoJudicialProcesado] | None, merge_lists] = Field(
+    default=None, description="List of fully processed judicial resolutions (despachos judiciales)."
+  )
   dir_path: Path | str = Field(description="The filesystem path to the directory containing source PDF files.")
-  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(default=None, description="The collection of errors encountered during graph execution.")
+  errors: Annotated[tuple[GraphError, ...] | None, merge_tuples] = Field(
+    default=None, description="The collection of errors encountered during graph execution."
+  )
   loaded_docs: Annotated[list[Document] | None, merge_lists] = Field(default=None, description="List of documents that were loaded successfully.")
   unloaded_docs: Annotated[list[Document] | None, merge_lists] = Field(default=None, description="List of documents that were not loaded.")

@@ -24,12 +24,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = [
-    "ipykernel>=7.3.0",
-    "pyrefly>=0.62.0",
-    "rich>=15.0.0",
-    "ruff>=0.15.11",
-]
+dev = ["ipykernel>=7.3.0", "pyrefly>=0.62.0", "rich>=15.0.0", "ruff>=0.15.11"]
 
 
 # BUILD SYSTEM
@@ -40,19 +35,3 @@ build-backend = "uv_build"
 [tool.uv.build-backend]
 module-root = "."
 module-name = ["schemas", "subgraphs", "utils"]
-
-
-# RUFF
-[tool.ruff]
-indent-width = 2
-line-length = 200
-
-[tool.ruff.format]
-indent-style = "space"
-
-[tool.ruff.lint]
-select = ["ALL"]
-ignore = ["COM812"]
-
-[tool.ruff.lint.pydocstyle]
-convention = "google"

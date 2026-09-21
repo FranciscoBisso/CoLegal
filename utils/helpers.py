@@ -80,9 +80,7 @@ def find_files(dir_path: Path | str, file_type: str = "pdf") -> list[FileMetadat
 
   # CHECK IF FILES WERE FOUND
   if not files_metadata:
-    raise FileNotFoundError(
-      f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path})."
-    )
+    raise FileNotFoundError(f"❌ files_finder() => NO FILES OF TYPE ({file_type}) WERE FOUND IN DIRECTORY ({dir_path}).")
 
   return files_metadata
 
@@ -110,10 +108,9 @@ def clean_text(text: str) -> str:
   # FROM >=3 LINE BREAKS TO DOUBLE LINE BREAKS
   text_without_multiple_line_breaks: str = re.sub(r"\n{3,}", "\n\n", text_without_multiple_spaces)
   # TRIM LEADING AND TRAILING WHITESPACE
-  text_without_leading_and_trailing_whitespace: str = "\n\n".join([
-    double_line_break.strip()
-    for double_line_break in text_without_multiple_line_breaks.split("\n\n")
-  ])
+  text_without_leading_and_trailing_whitespace: str = "\n\n".join(
+    [double_line_break.strip() for double_line_break in text_without_multiple_line_breaks.split("\n\n")]
+  )
 
   text_cleaned: str = text_without_leading_and_trailing_whitespace.strip()
 
@@ -247,9 +244,7 @@ def traceback2str(error: Exception) -> str | None:
   return f"{Path(tb_frame.filename).name} > {tb_frame.lineno} > {tb_frame.line}"
 
 
-def dispatch_error(
-  config: RunnableConfig, error: Exception, goto: str | None = None, graph: str | None = None
-) -> Command[N]:
+def dispatch_error(config: RunnableConfig, error: Exception, goto: str | None = None, graph: str | None = None) -> Command[N]:
   """Creates a LangGraph `Command` to report a standardized error with forensic context.
 
   This utility centralizes error reporting across the system,
@@ -295,10 +290,6 @@ def dispatch_error(
     graph=parent_graph,
     goto=goto,
     update={
-      "errors": (
-        GraphError(
-          node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb, thread_id=thread_id
-        ),
-      ),
+      "errors": (GraphError(node=at_node, error_msg=msg, exception_type=exc_type, traceback=tb, thread_id=thread_id),),
     },
   )

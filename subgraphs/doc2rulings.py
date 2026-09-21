@@ -1,6 +1,7 @@
 """Subgraph for parsing court extracted_rulings.
 
-This module contains the logic for processing individual court documents, extracting relevant legal resolutions, and classifying their nature.
+This module contains the logic for processing individual court documents,\
+ extracting relevant legal resolutions, and classifying their nature.
 """
 
 from pathlib import Path
@@ -37,7 +38,9 @@ extractor = select_llm("gmn25lite")
 parser = select_llm("gpt120")
 
 
-def parse_ruling(state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter) -> Command[N] | dict[Literal["parsed_document"], DespachoJudicialBase]:
+def parse_ruling(
+  state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter
+) -> Command[N] | dict[Literal["parsed_document"], DespachoJudicialBase]:
   """Parses a court document to extract its metadata and body content.
 
   Uses a structured LLM to map the raw text into a `DespachoJudicialBase` instance.
@@ -79,7 +82,9 @@ def parse_ruling(state: Doc2RulingsState, config: RunnableConfig, writer: Stream
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
 
-def extract_court_rulings(state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter) -> Command[N] | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
+def extract_court_rulings(
+  state: Doc2RulingsState, config: RunnableConfig, writer: StreamWriter
+) -> Command[N] | dict[Literal["extracted_rulings"], list[SilogismoJuridico]]:
   """Identifies and extracts individual resolutions from the parsed document body.
 
   Uses a specialized prompt and a structured LLM to isolate specific judicial decisions within the text,
@@ -161,7 +166,9 @@ def map2classification(state: Doc2RulingsState, writer: StreamWriter) -> Literal
   return [Send(node="classify_court_ruling", arg=ruling) for ruling in state.extracted_rulings]
 
 
-def classify_court_ruling(state: SilogismoJuridico, config: RunnableConfig, writer: StreamWriter) -> Command[N] | dict[Literal["classified_rulings"], list[ResolucionClasificada]]:
+def classify_court_ruling(
+  state: SilogismoJuridico, config: RunnableConfig, writer: StreamWriter
+) -> Command[N] | dict[Literal["classified_rulings"], list[ResolucionClasificada]]:
   """Analyzes and categorizes the legal nature of an extracted court ruling.
 
   Args:
@@ -186,11 +193,7 @@ def classify_court_ruling(state: SilogismoJuridico, config: RunnableConfig, writ
     if isinstance(st_output, ResolucionClasificada):
       return {"classified_rulings": [st_output]}
 
-    return dispatch_error(
-      config=config,
-      error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionClasificada`"),
-      goto="update_parent_state",
-    )
+    return dispatch_error(config=config, error=TypeError(f"LLM output is {type(st_output)}, not `ResolucionClasificada`"), goto="update_parent_state")
   except (OutputParserException, ValidationError, LangChainException) as e:
     return dispatch_error(config=config, error=e, goto="update_parent_state")
 
@@ -233,18 +236,15 @@ def update_parent_state(state: Doc2RulingsState, config: RunnableConfig) -> Comm
     return Command(graph=Command.PARENT, update={"errors": merge_tuples(existing=previous_errors, new=error)})
 
   final_result: DespachoJudicialProcesado = DespachoJudicialProcesado(
-    metadatos=state.document.metadata,
-    **state.parsed_document.model_dump(),
-    resoluciones=state.classified_rulings,
+    metadatos=state.document.metadata, **state.parsed_document.model_dump(), resoluciones=state.classified_rulings
   )
 
-  return Command(
-    graph=Command.PARENT,
-    update={"court_orders": [final_result], "errors": state.errors},
-  )
+  return Command(graph=Command.PARENT, update={"court_orders": [final_result], "errors": state.errors})
 
 
-def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateGraph[Doc2RulingsState]:
+def build_doc2ruling_parser(
+  checkpointer: Checkpointer = None,
+) -> CompiledStateGraph[Doc2RulingsState]:
   """Constructs and compiles the `StateGraph` for court ruling parsing.
 
   Args:
@@ -265,11 +265,7 @@ def build_doc2ruling_parser(checkpointer: Checkpointer = None) -> CompiledStateG
   # Edges
   graph.add_edge(START, "parse_ruling")
   graph.add_edge("parse_ruling", "extract_court_rulings")
-  graph.add_conditional_edges(
-    source="extract_court_rulings",
-    path=map2classification,
-    path_map=["classify_court_ruling", "update_parent_state"],
-  )
+  graph.add_conditional_edges(source="extract_court_rulings", path=map2classification, path_map=["classify_court_ruling", "update_parent_state"])
   graph.add_edge("classify_court_ruling", "update_parent_state")
   graph.add_edge("update_parent_state", END)
 

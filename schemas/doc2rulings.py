@@ -11,7 +11,12 @@ from pydantic import BaseModel, Field
 
 from schemas.shared import GraphError, merge_lists, merge_tuples
 
-type EspecieResolucion = Literal["Providencia simple", "Sentencia interlocutoria", "Sentencia homologatoria", "Sentencia definitiva"]
+type EspecieResolucion = Literal[
+  "Providencia simple",
+  "Sentencia interlocutoria",
+  "Sentencia homologatoria",
+  "Sentencia definitiva",
+]
 
 
 # SCHEMAS
@@ -94,7 +99,9 @@ class DespachoJudicialProcesado(DespachoJudicialBase):
   """
 
   metadatos: dict[str, Any] = Field(default_factory=dict, description="Metadatos del pdf.")
-  resoluciones: list[ResolucionClasificada] = Field(description="Lista definitiva de las resoluciones detectadas y clasificadas en el despacho judicial.")
+  resoluciones: list[ResolucionClasificada] = Field(
+    description="Lista definitiva de las resoluciones detectadas y clasificadas en el despacho judicial."
+  )
 
 
 # STATES

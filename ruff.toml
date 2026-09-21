@@ -1,0 +1,25 @@
+indent-width = 2
+line-length = 150
+
+[lint]
+select = ["ALL"]
+ignore = ["COM812", "CPY001", "EM101", "FIX002", "TD002", "TD003"]
+
+[lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+  "datetime.datetime",
+  "pydantic.BaseModel",
+  "pydantic.EmailStr",
+  "pydantic.SecretStr",
+  "pydantic_settings.BaseSettings",
+  "uuid.UUID",
+]
+
+
+[lint.pydocstyle]
+convention = "google"
+
+[format]
+indent-style = "space"
+docstring-code-format = true
+docstring-code-line-length = "dynamic"

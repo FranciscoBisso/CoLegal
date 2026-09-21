@@ -31,7 +31,9 @@ if TYPE_CHECKING:
 VALIDATION_KEYWORDS: list[str] = ["digitally", "signed", "date"]
 
 
-def load_with_pymupdf4llm(state: PDF2DocState, config: RunnableConfig, writer: StreamWriter) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
+def load_with_pymupdf4llm(
+  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
+) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text from a PDF using `PyMuPDF4LLM`.
 
   Performs text extraction and validates the result using predefined keywords.
@@ -115,7 +117,9 @@ def continue_or_ocr(state: PDF2DocState) -> Literal["load_with_rapidocr", "updat
   return "load_with_rapidocr" if state.status != ConversionStatus.SUCCESS else "update_parent_state"
 
 
-def load_with_rapidocr(state: PDF2DocState, config: RunnableConfig, writer: StreamWriter) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
+def load_with_rapidocr(
+  state: PDF2DocState, config: RunnableConfig, writer: StreamWriter
+) -> dict[Literal["document", "errors", "status"], Document | tuple[GraphError] | ConversionStatus]:
   """Extracts document text using `RapidOCR` as an image-to-text fallback.
 
   Converts PDF pages to images and performs OCR.

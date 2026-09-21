@@ -1,6 +1,7 @@
 """Main orchestrator for the notification management system.
 
-This module coordinates the entire workflow, from loading and parsing PDF files (via parallel or sequential parsers) to extracting and classifying judicial resolutions using the notifications manager.
+This module coordinates the entire workflow, from loading and parsing PDF files (via parallel or sequential parsers)\
+ to extracting and classifying judicial resolutions using the notifications manager.
 """
 
 from typing import Never
@@ -48,7 +49,8 @@ def send_to_pdf2doc(state: GraphState, config: RunnableConfig) -> list[Send] | C
 def sync_state(state: GraphState, config: RunnableConfig) -> dict[Never, Never]:  # noqa: ARG001
   """Serves as a synchronization barrier for parallel processing nodes.
 
-  Ensures that all concurrent branches initiated by a previous fan-out (like `send_to_pdf2doc`) have completed their updates to the main state before the graph proceeds.
+  Ensures that all concurrent branches initiated by a previous fan-out (like `send_to_pdf2doc`)
+  have completed their updates to the main state before the graph proceeds.
 
   Args:
     state: The current master graph state.

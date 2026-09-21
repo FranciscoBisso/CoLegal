@@ -13,23 +13,30 @@ words:
   - analizan
   - añade
   - aplicable
+  - arbitrario
   - astream
   - asunto
+  - autorizados
   - bajo
   - caba
   - Capta
   - carátula
+  - carpetas
   - caso
   - checkpointer
+  - clases
   - clasificada
   - Clasificada
   - clasificadas
+  - Clasificando
+  - código
   - Comercial
   - competencia
   - completa
   - completo
   - componentes
   - concreto
+  - Configura
   - consolidado
   - contiene
   - Daños
@@ -37,24 +44,35 @@ words:
   - decisión
   - decisiones
   - declaraciones
+  - defecto
   - definitiva
+  - dentro
+  - deserialización
+  - deserializar
   - despacho
   - Despacho
   - despachos
   - desprende
   - detectadas
+  - DILIGENCIA
   - doctrina
   - documento
+  - donde
   - dotenv
+  - ejecución
   - emph
   - encabezados
   - entero
   - especie
   - Esquema
+  - está
+  - esto
   - estructura
   - estructurada
   - estructuradas
+  - evitar
   - expediente
+  - explícitamente
   - extracción
   - extraer
   - extraida
@@ -79,16 +97,22 @@ words:
   - genai
   - groq
   - hacen
+  - hacia
+  - hayan
   - hechos
   - Hereda
   - homologatoria
   - identificación
   - Identificación
+  - Identificando
   - identitarios
+  - incluye
   - institucional
   - integrando
   - interlocutoria
   - interviniente
+  - ipykernel
+  - jsonplus
   - judiciales
   - juez
   - juridica
@@ -112,9 +136,12 @@ words:
   - mandato
   - mandatos
   - marimo
+  - mejorar
   - metadatos
   - Metadatos
+  - migrando
   - Modelo
+  - modelos
   - moonshotai
   - múltiples
   - Nación
@@ -131,8 +158,15 @@ words:
   - órgano
   - página
   - partes
+  - permite
+  - permitir
+  - pero
+  - personalizadas
+  - personalizados
   - plataforma
   - Poder
+  - PRELIMINAR
+  - primitivos
   - Procesado
   - procesal
   - procesales
@@ -164,9 +198,11 @@ words:
   - Sala
   - Sánchez
   - según
+  - seguridad
   - Sentencia
   - sentido
   - serde
+  - sido
   - silogismo
   - silogística
   - silogísticamente
@@ -175,6 +211,7 @@ words:
   - suscriben
   - técnicos
   - texto
+  - tipos
   - Transcripción
   - tras
   - través

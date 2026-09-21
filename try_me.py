@@ -1,7 +1,11 @@
 """TUI to test the graph.
 
 ---
-# ? NOTA: JsonPlusSerializer -> Configura el checkpointer para permitir la deserialización de tipos personalizados. Para mejorar la seguridad y evitar la ejecución de código arbitrario, LangGraph está migrando hacia un modelo donde solo se permite deserializar tipos que hayan sido autorizados explícitamente. Por defecto, esto incluye primitivos de Python y de LangChain, pero no tus modelos de Pydantic o clases personalizadas dentro de tus carpetas de schemas.
+> JsonPlusSerializer -> Configura el checkpointer para permitir la deserialización de tipos personalizados.\
+ Para mejorar la seguridad y evitar la ejecución de código arbitrario,\
+ LangGraph está migrando hacia un modelo donde solo se permite deserializar tipos que hayan sido autorizados explícitamente.\
+ Por defecto, esto incluye primitivos de Python y de LangChain,\
+ pero no tus modelos de Pydantic o clases personalizadas dentro de tus carpetas de schemas.
 ---
 """
 
@@ -27,14 +31,29 @@ type StreamModeValue = Literal["values", "updates", "checkpoints", "tasks", "deb
 type StreamMode = StreamModeValue | list[StreamModeValue]
 
 
-checkpointer = MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=[DespachoJudicialProcesado, ResolucionClasificada, SilogismoJuridico, GraphError]))
+checkpointer = MemorySaver(
+  serde=JsonPlusSerializer(
+    allowed_msgpack_modules=[
+      DespachoJudicialProcesado,
+      ResolucionClasificada,
+      SilogismoJuridico,
+      GraphError,
+    ]
+  )
+)
 
 graph: CompiledStateGraph[GraphState] = build_graph(checkpointer=checkpointer)
 kickoff_state: GraphState = GraphState(dir_path=PDF_DIR)
 config: RunnableConfig = RunnableConfig(configurable={"thread_id": str(uuid4())}, tags=["parent"])
 
 
-def run_graph(graph: CompiledStateGraph[GraphState], initial_state: GraphState, config: RunnableConfig, stream_mode: StreamMode | None = None, subgraphs: bool = True) -> StateSnapshot:
+def run_graph(
+  graph: CompiledStateGraph[GraphState],
+  initial_state: GraphState,
+  config: RunnableConfig,
+  stream_mode: StreamMode | None = None,
+  subgraphs: bool = True,
+) -> StateSnapshot:
   """TUI to test the graph.
 
   Args:
