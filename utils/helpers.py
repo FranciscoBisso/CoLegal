@@ -3,33 +3,94 @@
 import re
 from pathlib import Path
 from traceback import FrameSummary, StackSummary, extract_tb
-from typing import Literal
+from typing import Annotated, Literal, LiteralString
 
 from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from langgraph.types import Command, N
+from pydantic import BaseModel, ConfigDict, Field
 from rich.progress import track
 
+from config import LLMSettings, get_llm_settings
 from schemas.shared import FileMetadata, GraphError
-from config import Settings
-
 
 type LLMProvider = Literal[
+  # Groq — OpenAI-compatible models
   "gpt20",
   "gpt120",
-  "llama31",
-  "llama33",
-  "minimax",
+  # Groq — Qwen-compatible models
+  "qwen3",
+  # Google — Gemini 2.5
   "gmn25flash",
   "gmn25lite",
   "gmn25pro",
-  "gmn3flash",
+  # Google — Gemini 3
+  "gmn3",
+  # 3.1.
   "gmn31lite",
   "gmn31pro",
-  "qwen3",
-  "qwen36",
+  # 3.5.
+  "gmn35flash",
+  "gmn35lite",
+  # 3.6.
+  "gmn36flash",
+  # 3.7.
+  "gmn37flash",
+  # 3.8.
+  "gmn38flash",
+  # Google — Gemini 4
+  "gmn4argon",
+  "gmn4carbon",
+  "gmn4hydrogen",
 ]
+
+
+class ModelDefinition(BaseModel):
+  """Provider and remote model name for a local model identifier.
+
+  Attributes:
+    provider (``Literal["groq", "google"]``): The LLM provider.
+    model_name (``str``): The remote model name.
+  """
+
+  model_config = ConfigDict(extra="forbid", validate_assignment=True, str_strip_whitespace=True)
+  provider: Literal["groq", "google"]
+  model_name: str
+
+
+MODELS: dict[LLMProvider, ModelDefinition] = {
+  # Groq — OpenAI-compatible models
+  "gpt20": ModelDefinition(provider="groq", model_name="openai/gpt-oss-20b"),
+  "gpt120": ModelDefinition(provider="groq", model_name="openai/gpt-oss-120b"),
+  # Groq — Qwen and MiniMax
+  # ---
+  "qwen3": ModelDefinition(provider="groq", model_name="qwen/qwen3.8-27b"),
+  # Google — Gemini 2.5
+  "gmn25flash": ModelDefinition(provider="google", model_name="gemini-2.5-flash"),
+  "gmn25lite": ModelDefinition(provider="google", model_name="gemini-2.5-flash-lite"),
+  "gmn25pro": ModelDefinition(provider="google", model_name="gemini-2.5-pro"),
+  # Google — Gemini 3
+  "gmn3": ModelDefinition(provider="google", model_name="gemini-3-flash-preview"),
+  # 3.1.
+  "gmn31lite": ModelDefinition(provider="google", model_name="gemini-3.1-flash-lite"),
+  "gmn31pro": ModelDefinition(provider="google", model_name="gemini-3.1-pro-preview"),
+  # 3.5.
+  "gmn35flash": ModelDefinition(provider="google", model_name="gemini-3.5-flash"),
+  "gmn35lite": ModelDefinition(provider="google", model_name="gemini-3.5-flash-lite"),
+  # 3.6.
+  "gmn36flash": ModelDefinition(provider="google", model_name="gemini-3.6-flash"),
+  # 3.7.
+  "gmn37flash": ModelDefinition(provider="google", model_name="gemini-3.7-flash"),
+  # 3.8.
+  "gmn38flash": ModelDefinition(provider="google", model_name="gemini-3.8-flash"),
+  # Google — Gemini 4
+  "gmn4argon": ModelDefinition(provider="google", model_name="gemini-4-argon"),
+  "gmn4carbon": ModelDefinition(provider="google", model_name="gemini-4-carbon"),
+  "gmn4hydrogen": ModelDefinition(provider="google", model_name="gemini-4-hydrogen"),
+}
+
+Temp = Annotated[float, Field(default=0.0, ge=0.0, le=1.0, description="LLM sampling temperature.")]
 
 
 # PATHS
@@ -38,7 +99,7 @@ PDF_DIR: Path = CWD / "pdf"
 PDF_FILE: Path = PDF_DIR / "RES 04-04-2024 - DILIGENCIA PRELIMINAR.pdf"
 
 
-settings: Settings = Settings()
+settings: LLMSettings = get_llm_settings()
 
 
 # UTILITY FUNCTIONS
@@ -108,9 +169,9 @@ def clean_text(text: str) -> str:
   # FROM >=3 LINE BREAKS TO DOUBLE LINE BREAKS
   text_without_multiple_line_breaks: str = re.sub(r"\n{3,}", "\n\n", text_without_multiple_spaces)
   # TRIM LEADING AND TRAILING WHITESPACE
-  text_without_leading_and_trailing_whitespace: str = "\n\n".join(
-    [double_line_break.strip() for double_line_break in text_without_multiple_line_breaks.split("\n\n")]
-  )
+  text_without_leading_and_trailing_whitespace: str = "\n\n".join([
+    double_line_break.strip() for double_line_break in text_without_multiple_line_breaks.split("\n\n")
+  ])
 
   text_cleaned: str = text_without_leading_and_trailing_whitespace.strip()
 
@@ -173,57 +234,43 @@ def load_md_file(path2md: Path) -> str:
   return path2md.read_text(encoding="utf-8")
 
 
-def select_llm(model: LLMProvider, temp: float = 0.0) -> ChatGroq | ChatGoogleGenerativeAI:
-  """Initializes and returns a specific LLMProvider instance.
+def select_llm(model: LLMProvider, temp: Temp = 0.0, *, settings: LLMSettings | None = None) -> ChatGroq | ChatGoogleGenerativeAI:
+  """Instantiate a chat model from the local model registry.
 
   Args:
-    model (LLMProvider): The identifier of the model to use. Must be one of the supported model codes (`"gpt20"`, `"gpt120"`, `"llama31"`, `"llama33"`, `"qwen3"`, `"qwen36"`, `"minimax27"`, `"gmn25flash"`, `"gmn25lite"`, `"gmn25pro"`, `"gmn3flash"`, `"gmn31lite"`, `"gmn31pro"`, `"gmn35flash"`).
-    temp (float): The temperature to use for the LLMProvider. Defaults to `0.0`.
+    model (``LLMProvider``): Local identifier of the model to instantiate:
+      *gpt20*, *gpt120*, *qwen3*, *gmn25flash*, *gmn25lite*, *gmn25pro*,
+      *gmn3*, *gmn31lite*, *gmn31pro*, *gmn35flash*, *gmn35lite*, *gmn36flash*,
+      *gmn37flash*, *gmn38flash*, *gmn4argon*, *gmn4carbon*, *gmn4hydrogen*.
+    temp (``Temp``): Sampling temperature, between ``0.0`` and ``1.0``.
+      Defaults to ``0.0`` (deterministic). Higher values increase randomness.
+    settings (``LLMSettings | None``): Optional settings instance.
+      If omitted, cached settings are loaded automatically. Defaults to ``None``.
 
   Returns:
-    An instance of `ChatGroq` or `ChatGoogleGenerativeAI` configured with the selected model.
+    An initialized ``ChatGroq`` or ``ChatGoogleGenerativeAI`` instance.
 
   Raises:
-    AssertionError: if the provided model identifier is not supported.
+    ValueError: If the model is unsupported, the temperature is invalid,
+      or the selected provider's API key is missing.
   """
-  models: dict[str, tuple[str, str]] = {
-    # ** GROQ **
-    # OpenAI
-    "gpt20": ("groq", "openai/gpt-oss-20b"),
-    "gpt120": ("groq", "openai/gpt-oss-120b"),
-    # Meta
-    "llama31": ("groq", "llama-3.1-8b-instant"),
-    "llama33": ("groq", "llama-3.3-70b-versatile"),
-    # Qwen
-    "qwen3": ("groq", "qwen/qwen3-32b"),
-    "qwen36": ("groq", "qwen/qwen3.6-27b"),
-    # MiniMax
-    "minimax27": ("groq", "minimaxai/minimax-m2.7"),
-    # ** GOOGLE **
-    # Gemini 2.5
-    "gmn25flash": ("google", "gemini-2.5-flash"),
-    "gmn25lite": ("google", "gemini-2.5-flash-lite"),
-    "gmn25pro": ("google", "gemini-2.5-pro"),
-    # Gemini 3
-    "gmn3flash": ("google", "gemini-3-flash-preview"),
-    "gmn31lite": ("google", "gemini-3.1-flash-lite"),
-    "gmn31pro": ("google", "gemini-3.1-pro-preview"),
-    # Gemini 3.5
-    "gmn35flash": ("google", "gemini-3.5-flash"),
-  }
+  try:
+    definition: ModelDefinition = MODELS[model]
+  except KeyError as exc:
+    supported: LiteralString = ", ".join(MODELS)
+    error_msg: str = f"Model not supported: {model!r}. Models available: {supported}."
+    raise ValueError(error_msg) from exc
 
-  selected: str = model.lower().strip()
-
-  if selected not in models:
-    error_msg: str = f"\033[1;31m❗INVALID LLM MODEL: {selected}❗\033[0m"
-    raise ValueError(error_msg)
-
-  provider, model_name = models[selected]
+  config: LLMSettings = settings if settings is not None else get_llm_settings()
+  provider: Literal["google", "groq"] = definition.provider
+  model_name: str = definition.model_name
 
   if provider == "groq":
-    return ChatGroq(api_key=settings.groq_api_key, model=model_name, temperature=temp)
+    api_key: str = config.require_groq_api_key()
+    return ChatGroq(api_key=api_key, model=model_name, temperature=temp)
 
-  return ChatGoogleGenerativeAI(api_key=settings.google_api_key, model=model_name, temperature=temp)
+  api_key = config.require_google_api_key()
+  return ChatGoogleGenerativeAI(api_key=api_key, model=model_name, temperature=temp)
 
 
 def traceback2str(error: Exception) -> str | None:

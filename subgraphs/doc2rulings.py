@@ -33,7 +33,7 @@ CLASSIFY: str = load_md_file(prompts / "classify_court_resolution.md")
 EXTRACT: str = load_md_file(prompts / "extract_court_resolution.md")
 
 
-classifier = select_llm("llama33")
+classifier = select_llm("qwen3")
 extractor = select_llm("gmn25lite")
 parser = select_llm("gpt120")
 
